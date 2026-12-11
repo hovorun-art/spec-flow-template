@@ -56,7 +56,59 @@ contracts, and only `*.module.ts` files import `infra/` to wire it. ESLint
 - Features use each other only through `domain/` interfaces and their DI tokens, never another
   feature's `infra/` class. Calls between features must work if the other side later becomes a
   remote service: plain data in and out (contract types), no shared entities, no shared transactions.
-- Name things after the domain, not after technical roles (processor, manager, helper, utils).
+- Name things after the domain, not after technical roles (processor, manager, helper, utils);
+  `Service` and `Repository` below are the only role names.
+
+## Services and repositories
+
+- Use cases: one `<Entity>Service` per entity users act on, never a plural or a feature name
+  (`OrderService`, not `Orders`). Token `<ENTITY>_SERVICE`, file `<entity>-service.ts`,
+  implementation `<Entity>ServiceImpl`.
+- Data: one `<Entity>Repository` per entity, over that entity's one table, and only plain CRUD with
+  these method names: `create` (returns the row, or null when a unique key already holds it),
+  `find({ where, order?, limit? })` (returns rows; one row is `limit: 1`), `update({ where, data })`
+  (returns the number of rows changed, or the changed row when the caller needs it from the same
+  write; a state condition is a field of `where`), `delete({ where })` and `count({ where })`; a
+  repository has only the ones its callers use. `where` is a plain typed filter of the table's own
+  fields. No domain-named finders (`findPrevious`, `countNotListed`): what "previous" means is a
+  filter the service builds. No checks, no diffs, no joins or writes of another table, no
+  transactions across tables. That logic lives in a service over the repositories (`OrderService`
+  combines `OrderRepository` and `OrderItemRepository`).
+- Only repositories touch tables; other code, another feature's service included, reads and writes
+  through them.
+- Exception for a write that must be all or nothing across tables or features: a service runs the
+  repositories inside a `DatabaseTransaction` port (`domain/database/`), never by passing a
+  transaction client around. Its adapter routes every repository call made inside `run` to the open
+  transaction, so the repositories stay plain CRUD. Rows that a concurrent write must not change
+  meanwhile are held with `find({ id, lock: true })`. Each new use is a decision for the user.
+
+## Async calls and complexity
+
+Check every change for how many async calls (database queries, HTTP requests) it makes and how they
+grow.
+- No call per item in a loop (`for ... await find`, `Promise.all(ids.map(find))`): read the items in
+  one call (`in`, a filter over a range, one conditional `update` for many rows). The number of calls
+  of one request or one tick stays fixed, whatever the number of rows.
+- Calls that do not depend on each other and are always made go in parallel (`Promise.all`), not one
+  after another.
+- Keep the time low, O(n) or O(n log n) over what was read: a `Map` or `Set` for lookups, not a
+  nested `find` or `filter` inside a loop.
+- Within reason: optimize what grows with the data or runs often (each request, each tick). No
+  caches, extra layers or clever code for a fixed handful of calls or a list that stays small;
+  clearer wins there.
+
+## Rules in the database
+
+Who may read and change what, and which rows must not change while others need them, are the
+database's to decide: row-level security, constraints and triggers, written in the migrations.
+
+- The least custom code: a rule is written once, in the database. The server does not check it
+  again, except to refuse early where the page needs it before the write.
+- The fewest functions open to the server. A rule that refuses a write is a trigger or a constraint,
+  never a function the server asks first. A `SECURITY DEFINER` function the server may call stays
+  only where nothing else can do the job and says why in a comment.
+- A trigger's refusal names its reason in the `HINT` of a `check_violation`; the transaction adapter
+  turns it into a conflict error with that reason.
 
 ## Services and shared code
 

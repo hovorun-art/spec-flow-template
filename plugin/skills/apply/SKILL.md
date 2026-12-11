@@ -19,48 +19,65 @@ Implement change `$ARGUMENTS`. With no name: use the only active change, or ask
    - `blocked`: planning is not finished; say what is missing (`/spec-flow:propose <name>`) and stop.
    - `all_done`: go to step 5.
    Say in one line where the change stands: "N/M tasks, next: group K".
+   When the project has `.claude/design.json` and the change has a `ui.md` or touches how a screen looks: run the `spec-flow:design-pull` skill
+   first, and stop to tell the user if a board the change is built on changed since the planning.
 
-3. **Parallel or sequential.** If `tasks.md` has groups that do not depend on each other
-   ("Depends on"), ask with AskUserQuestion: sequential (recommended unless the groups are large
-   and clearly independent) or parallel, and which groups. Without an explicit "parallel" answer,
-   work sequentially. For parallel, see the end of this skill.
+3. **Parallel or sequential.** The user chose it with the approval; `decisions.md` holds the answer.
+   "Parallel where groups are independent": run the groups of `tasks.md` that do not depend on each
+   other ("Depends on") in parallel, see the end of this skill. Otherwise, or with no answer logged,
+   work sequentially. Do not ask again.
 
-4. **One task group at a time**, following "Testing", "Checks" (steps 1 and 2) and "Git" in
-   CLAUDE.md:
+4. **One task group at a time**, following "Testing" and "Git" in CLAUDE.md:
    - for each task: the test first, see it fail for the expected reason, the least code that
      passes; then check its box (`- [ ]` → `- [x]`). Check a box only when the task is fully done.
-     Stay inside the files the group lists under "Owns";
-   - when the group's tasks are done: step 2 of "Checks" (the check and the test review); act on
-     the review's report;
-   - commit the group (one commit, `tasks.md` with its checked boxes included) and report the
-     commit (hash, files, message) before the next group starts.
-   E2e tests run only here, in the main agent.
+     Stay inside the files the group lists under "Owns". Every spec scenario (WHEN/THEN) gets a test
+     named after it, so the verifier can trace it, at the level `.claude/rules/testing.md` gives it;
+   - when the group changed how a screen looks: steps 7 and 8 of the `spec-flow:ui-from-screenshots` skill
+     for each board and state it touched, here in the main agent (also for the screens a parallel
+     group's report lists), before the group's commit, with the "Visual check" rows in `ui.md`;
+   - while writing: only `npx vitest related` (see "Testing" in CLAUDE.md); the `lint_edit` hook lints
+     every edited file by itself. When the group's tasks are done: `npm run typecheck -w <workspace>`
+     for each workspace the group touched. No `npm run check`, no integration or e2e run and no test
+     review per group: they all run once, in `checks`;
+   - commit the group in a Bash call of its own, never chained to a check: one commit, `tasks.md`
+     with its checked boxes included, and report the
+     commit (hash, files, message) before the next group starts. Groups are never folded into one
+     commit or split across commits.
+   With `TDD_STRICT=1` in `.claude/flow.conf`, a hook
+   blocks edits to source files until a test file has changed on the branch.
 
    **Stop and ask** instead of deciding in code when:
-   - a behaviour is unclear or the brief does not settle it: add it to "To confirm" in `brief.md`;
-   - the work has to differ from the brief's "Technical" section (another library, a module that
-     could not be reused, a task that needs more than the specs describe).
+   - something the user can do is unclear or the brief does not settle it: add it to "To confirm"
+     in `brief.md`;
+   - the database schema has to differ from the brief's "Database" block (a model, field, type,
+     relation or what the migration does to existing rows; an index is yours to add), or the
+     writes of an action from its "Data flow" block (their order, a state, what is lost);
+   - the work has to differ from the brief's "Technical" section (another library, a module or
+     endpoint it does not name).
    Either way the brief changes, so the user approves it again, and the decision, its reason and
    what triggered it are appended to `decisions.md`.
+   A cheap detail (sorting, an error text, a limit, an edge case) is not a reason to stop: follow
+   `docs/product-conventions.md` or the nearest existing feature and log it in `decisions.md`.
 
-5. **Done means verified.** When every task is checked and committed, run step 3 of "Checks" in
-   CLAUDE.md, in its order. No hook runs it for you, and a hook denies the archive without the
-   verifier's PASS on the current commit. Show the user the verifier's "Against the brief" list,
-   then offer `/spec-flow:archive <name>`.
+5. **Done.** When every task is checked and committed, go on into the `spec-flow:checks` skill without asking: the
+   reviews, their fixes and the final block. It ends with the report and "ready to merge?". Never run
+   the `spec-flow:finish` skill yourself (except on autopilot, as `checks` says): the user starts it.
 
-Merging is never part of apply: that is `spec-flow:finish`.
+Merging is never part of apply: that is `finish`, and it is the user's call, or autopilot's.
 
 ## Parallel groups (only when the user chose parallel)
 
-- Run in waves. A group's worktree starts from the change branch's last commit, so the groups a
-  wave depends on are built first, in the change's worktree, and committed.
-- Start one subagent per group of the wave, all in one message, with the Agent tool and
-  `isolation: "worktree"`; each follows the `spec-flow:work-on` skill (`<change> <group-number>`).
+- A group starts as soon as every group it depends on ("Depends on") is on the change branch: its
+  worktree starts from the change branch's last commit. Start one subagent per ready group, all ready
+  ones in one message, with the Agent tool, `isolation: "worktree"` and in the background; each
+  follows the `spec-flow:work-on` skill (`<change> <group-number>`).
 - Each subagent commits its group on a branch of its own (`<change>-g<N>`) and reports the hash.
-  Bring each commit onto the change branch with `git cherry-pick <hash>`, one group at a time,
-  then remove the group's worktree and branch (`git worktree remove <path> && git branch -D
-  <change>-g<N>`; the hook asks for `-D`, since a cherry-picked branch is not merged). On a
+  Bring the commit onto the change branch with `git cherry-pick <hash>` (one at a time), then remove
+  the group's worktree and branch as one Bash call of its own, nothing else chained to it:
+  `git worktree unlock <path> && git worktree remove <path> && git branch -D <change>-g<N>`. The
+  `guard_git` hook lets it through unasked, `--force` and `-d` included, when `<path>` is the
+  `.claude/worktrees/agent-<id>` this session's subagent got and the branch is the group's. On a
   conflict, stop and tell the user: two groups touching one file means the plan was wrong.
-- After each cherry-pick run the group's test review on the test files its report lists; what the
-  review asks for is one follow-up commit for that group (`test(<scope>): ...`).
-- After the last wave: the group that wires the others together, if there is one, then step 5.
+- Never let the pipeline wait: right after a cherry-pick, start every group that has just become
+  ready. Once all groups are in, `npm run typecheck -w <workspace>` for the workspaces they touched.
+- After the last group: the group that wires the others together, if there is one, then step 5.

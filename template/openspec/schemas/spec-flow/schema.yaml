@@ -7,30 +7,112 @@ artifacts:
     description: The one page the user reads and approves - the change in a product cut and a technical cut
     template: brief.md
     instruction: |
-      Write the brief: the only planning document the user reads. It is the
-      summary of what you and the user agreed in the conversation, in two
-      cuts, and nothing else. Specs and tasks are written for the agents and
-      may only build on it.
+      Write the brief: the only planning document the user reads and
+      approves. Specs and tasks are written for the agents and build on it,
+      on `docs/product-conventions.md` and on `decisions.md`.
 
-      Keep it to about 40 lines. One line per point, no introductions, no
-      restating of the project rules or of other files. If it does not fit,
-      the change is too big: propose splitting it.
+      What goes into the brief is decided by what it costs to change later:
+      - Expensive: the purpose, what the user can do, the database schema
+        and its migration, how the data moves, anything that deletes or
+        overwrites stored data or lets a quantity leave the books, a
+        library, a module, an endpoint or contract. It is in the brief and
+        the user decides it.
+      - Cheap: sorting, error texts, limits, empty states, edge cases,
+        indexes, internal plumbing. It is never in the brief and never a
+        question to the user: take it from `docs/product-conventions.md`,
+        or decide it the way the nearest existing feature does and log it
+        in `decisions.md` (`by: agent (convention)`). A choice that will
+        repeat is also added to `docs/product-conventions.md` in this
+        change.
+
+      A change is one of two kinds, and the brief says which in its first
+      line (`Kind: CRUD` or `Kind: flow`):
+      - **CRUD**: every action creates, reads, updates or archives one
+        record the client names, and nothing else changes. The user cares
+        about the data model and little else.
+      - **Flow**: an action writes more than one table, moves a status, or
+        moves a quantity from one owner to another. The user reads "Data
+        flow" most closely: it is the interface between you and them.
+
+      Keep it to about 25 lines, the Database and Data flow blocks not
+      counted. One short
+      line per point, no introductions, no restating of the project rules
+      or of other files. If it does not fit, the change is too big: propose
+      splitting it.
 
       **Product** (what and why, no implementation):
-      - **Goal**: one or two sentences.
-      - **Behaviour**: one line per thing the user will see or be able to do.
-        Each line later becomes one or more spec scenarios, so it must be
-        concrete enough to test. Unknown numbers (limits, timings, sizes) are
-        questions, not guesses.
+      - **Goal**: one sentence.
+      - **Behaviour**: at most 8 lines, one per thing the user will be able
+        to do or see. No "how exactly": the specs spell that out.
       - **Not doing**: what stays out, so nobody builds adjacent features.
 
-      **Technical** (how, as a difference from what the project already does):
-      - **As usual**: what follows the existing patterns, one line. Do not
-        describe layers, classes or test levels: `.claude/rules/` has them.
-      - **Reuses**: the existing modules, ports and components this builds on.
-      - **New**: every new library, module, table, endpoint or pattern, each
-        with its reason. A library is chosen by the user (see "Asking" in
-        CLAUDE.md).
+      **Database** (`Database: no change` when the schema stays as it is).
+      A migration is the hardest part to redo, so the user sees the schema
+      itself, not a description of it: edit the Prisma schema (`SCHEMA_FILE`
+      in `.claude/flow.conf`; when it is empty, write the models here) now,
+      before the brief, with every new or changed model and enum in
+      full (fields, types, nullability, keys, relations with `onDelete`,
+      unique constraints), the models only. Leave indexes out; add them later
+      for the queries the code makes. The migration SQL waits for `/spec-flow:apply`,
+      test first. The approval covers this schema too: changing a model after
+      it voids the approval (an added index does not).
+      - The block lists every new or changed model and enum by name, one
+        line each with what changed (`Refund: new`, `Order: + status
+        (required, default open)`), so the user knows where to look in the
+        diff of `schema.prisma`.
+      - Normalized: each fact is stored once. No value copied from another
+        row, no column other rows already imply (a counter, a total, a
+        "current" index, a status), no shape kept in two tables that one
+        shared model could hold, no repeating group in one row. A copy kept
+        on purpose (a snapshot that must not follow later edits) is named
+        in a line under the list: why, which side is the truth.
+      - Rules the schema cannot show (a CHECK, a partial unique index), one
+        line each.
+      - **Migration**: what happens to the rows that exist (kept, filled
+        from what, rewritten, dropped) and what is lost; "new tables only"
+        when so.
+      - When there is a real alternative shape (one table or two, a column
+        or a table, keep history or not), it is a question under "To
+        confirm" with what each side costs, not your call.
+
+      **Data flow** (`Data flow: CRUD only` for a CRUD change). How the
+      data moves, and nothing else:
+      - One small `mermaid` `sequenceDiagram` per thing the user means to
+        do, in the order they happen. One request that does several
+        different things (a save that removes, adds and changes items) gets
+        one diagram per thing, unless they are variants of one action (an
+        `alt` block, below). Its `###` heading is a plain sentence saying
+        who does what to what ("The customer removes an item not yet packed"),
+        never a bare verb, an endpoint or a code name.
+        Participants, left to right: the actor who starts it
+        (`actor Customer`), the server (`participant S as Server`), then each
+        table it reads or writes, once per diagram, under its model name in
+        the schema (`participant Item`). Messages: what the actor
+        sends, each read, each write in its order, in plain words with the
+        field or row in brackets, at most about eight words (`S->>Order:
+        new order, open (+row)`, `S->>Order: mark it cancelled
+        (cancelledAt)`). Variants of one action that differ only by a type
+        or status (create an order as a draft or as open) share one
+        diagram in an `alt` block, one branch per variant; a condition is
+        an `opt` block (`opt only for the last item`). A write the database
+        does by itself (a trigger, a cascade) is a message from the table
+        it starts in. One `rect` around the writes of one transaction,
+        with `Note over S: one transaction` inside. Never table to table
+        except such a trigger or cascade. At most about 10 messages.
+      - **States**: a `mermaid` `stateDiagram-v2` block per status field,
+        each transition labelled with the action that makes it, the end
+        states going to `[*]`. A status read from other fields, not
+        stored, names in a note what each state is read from.
+      - **Lost**: every place where a row is deleted, a value overwritten
+        or a quantity leaves one owner without arriving at another, with
+        why that is right; "nothing" when so. Data is never lost silently:
+        a loss the user has not confirmed is a question under "To confirm".
+
+      **Technical** (only what is new to the project):
+      - **New**: every new library, module, endpoint, contract or pattern,
+        each with its reason. A library is chosen by the user (see "Asking"
+        in CLAUDE.md). No plumbing: validation, error classes, ports and
+        helpers follow `.claude/rules/` and are not listed.
       - **Risks**: only real ones, each with how it is handled.
       - **Capabilities**: the spec files this change creates or modifies,
         three at most; more means the change should be split. Run
@@ -42,18 +124,17 @@ artifacts:
         with no behaviour change (refactor, tooling) lists none and sets
         `skip_specs: true` in its `.openspec.yaml`.
 
-      **To confirm**: everything the user has not said or confirmed yet, as
-      `- [ ] <assumption> - <why>` (a minor default you propose) or
-      `- [ ] <question>`. Never decide behaviour for the user: a point that
-      is not clearly theirs goes here, not into Product or Technical.
+      **To confirm**: only expensive points the user has not said or
+      confirmed yet, as `- [ ] <assumption> - <why>` or `- [ ] <question>`.
+      Never decide those for the user: a point that is not clearly theirs
+      goes here, not into Product, Database, Data flow or Technical.
 
       Resolve the list with the AskUserQuestion tool (see "Asking" in
       CLAUDE.md): questions first, up to 4 per call, each with "Drop this
       question" as one option; then all assumptions in one multiSelect call,
       where the user keeps what they accept. After each call, write the
-      answer into Product or Technical and delete the item; a rejected
-      assumption becomes a question. The brief is ready when "To confirm" is
-      empty.
+      answer into the brief and delete the item; a rejected assumption
+      becomes a question. The brief is ready when "To confirm" is empty.
 
       **Decision log** (`decisions.md` next to the brief): the history of why,
       which the brief has no room for. Append one line each time something
@@ -68,12 +149,26 @@ artifacts:
       it for approval; it is there so that a wrong outcome can be traced to
       the decision behind it.
 
-      Approval: show the whole brief in chat and offer approval with
-      AskUserQuestion: a question that names the change, for example "Approve
-      the brief of `<name>`?", with the options "Approve the brief" (first;
-      this label exactly, in English even when the question is in the user's
-      language) and "Not yet". The hook records approval only from the user's
-      pick or from /spec-flow:specs-go <name> typed by the user.
+      Review before the user sees it: when the brief has a Database or a
+      Data flow block, call the `spec-flow:brief-reviewer` subagent with the change
+      name only, never your reasoning. Fix what it reports in the brief;
+      a point that is the user's call becomes an item under "To confirm".
+      It runs at most twice: once more after your fixes, and a gap it
+      still finds then goes under "To confirm". A later edit of those two
+      blocks brings one more run only when it changes a model, field,
+      relation, state or the order of writes, not the wording.
+
+      Approval: show the whole brief in chat and offer approval with one
+      AskUserQuestion call of two questions. First a question that names the
+      change, for example "Approve the brief of `<name>`?", with the options
+      "Approve the brief" (first; this label exactly, in English even when the
+      question is in the user's language) and "Not yet". Second, without the
+      change name, how to build it: "Sequential" (recommended for a small
+      change) and "Parallel where groups are independent". The approval is the
+      go-ahead for the whole build: after it, specs, tasks and the
+      implementation follow without another question. Log the build choice in
+      decisions.md. The hook records approval only from the user's pick or
+      from /spec-flow:specs-go <name> typed by the user.
     requires: []
 
   - id: approval
@@ -153,11 +248,14 @@ artifacts:
       ```
 
       spec-flow rules:
-      - Every requirement traces to a line under "Behaviour" in brief.md. If
-        something you need is not there, stop, add it to "To confirm", ask,
-        and get approval again; never fill the gap with an assumption.
-      - Do not add requirements, numeric values or outcomes the user did not
-        state. No exact tunable numbers (speeds, timings, limits, sizes): say
+      - Every requirement traces to a line under "Behaviour" in brief.md,
+        to `docs/product-conventions.md` or to a line of decisions.md. The
+        details the brief leaves out (sorting, error texts, limits, edge
+        cases) are written here, from the conventions, or by the nearest
+        existing feature with a line in decisions.md. A new thing the
+        user can do, or a change of the database schema, is not a detail:
+        stop, add it to "To confirm", ask, and get approval again.
+      - No exact tunable numbers (speeds, timings, limits, sizes): say
         "the configured ..."; the values live in config.
       - Every scenario has an observable THEN that a test can assert. Its
         name is the link between the brief, the test and the task: the test
@@ -205,7 +303,7 @@ artifacts:
         not copy its text. Every scenario of the delta specs appears in
         exactly one test task.
       - No tasks for the process: reviews, checks, commits, the verifier and
-        the archive are steps of the flow (see "Checks" in CLAUDE.md), not
+        the archive are steps of the flow (see "Workflow" in CLAUDE.md), not
         tasks.
 
       Example:
@@ -229,8 +327,8 @@ apply:
   tracks: tasks.md
   instruction: |
     Read context files, work through pending tasks, mark complete as you go.
-    Follow the spec-flow:apply skill and "Testing", "Checks" and "Git" in
-    CLAUDE.md: the change's own worktree and branch, test first, a test review
-    and one commit per task group, never a merge. Pause if you hit blockers or
+    Follow the spec-flow:apply skill and "Testing" and "Git" in
+    CLAUDE.md: the change's own worktree and branch, test first and one commit
+    per task group, never a merge. Pause if you hit blockers or
     need clarification; a new behaviour question goes into brief.md ("To confirm") and to
     the user, never into the code as an assumption.

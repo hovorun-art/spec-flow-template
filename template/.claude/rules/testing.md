@@ -8,8 +8,8 @@ paths:
 
 # Writing tests
 
-The order of work (test first, when the checks and reviews run, who runs e2e) is in `CLAUDE.md`
-("Testing", "Checks"). This file is how a test is written.
+How a test is written and which level it belongs to. The order of work (test first, what runs when) is
+in "Testing" of `CLAUDE.md`.
 
 ## Readable first
 
@@ -21,17 +21,26 @@ understood in one read, without opening other files.
 - One behaviour per test. A second action or an unrelated assertion is a second test.
 - Show in the test what matters for it: the input that triggers the case and the expected value,
   as literals. Hide what does not matter behind a small builder or helper with a telling name
-  (`aJob({ status: 'failed' })`), reused across the file or taken from `tests/support`.
+  (`aJob({ status: 'failed' })`), reused across the file or taken from `tests/support`. Repeating
+  what matters is fine: in a test clear beats DRY ("Software Engineering at Google").
 - No logic in tests: no loops, conditions or computed expectations. A table of cases
   (`it.each`) is fine when the rows read as a table.
 - Expected values are written out, never derived by the same code that is under test.
 - Short beats complete: do not assert everything you can, assert what the scenario promises.
 
+## Worth having
+
+A test costs time on every run and every refactor, so it must catch a bug that no other test catches.
+
+- Test what the code does for its caller, never how: a refactor that keeps the behaviour breaks no
+  test (Khorikov, "Unit Testing").
+- No test of a language fact (a token is a `symbol`, a constant exists), of a mock or a test double, or
+  one that restates the code line by line.
+- Long setup or many mocks point at the code: simplify it before writing a longer test.
+
 ## Rules
 
-- One test file per source file (`random.ts` → `random.test.ts`), next to it; no grab-bag test
-  files. Test behaviour, not language facts: no tests that a token is a `symbol` or that a constant
-  exists.
+- One test file per source file (`random.ts` → `random.test.ts`), next to it; no grab-bag test files.
 - Name the test after the spec scenario it covers; it sets up the scenario's WHEN and asserts its THEN.
 - Deterministic: time, randomness and I/O come in through injected ports (`Clock`, `Random`,
   `Sleeper` from `packages/kernel`); time with Vitest's own tools (`vi.useFakeTimers()`,
@@ -40,21 +49,36 @@ understood in one read, without opening other files.
   and pass them as its `d: <Class>Deps` object. Stub each expected call with the `...Once` forms
   (`mockResolvedValueOnce`, `mockRejectedValueOnce`, `mockReturnValueOnce`,
   `mockImplementationOnce`), never the persistent ones, so an unexpected extra call gets nothing and
-  fails. No shared fake packages, and no tests for test doubles.
+  fails. No shared fake packages.
 - Test data never comes from our own app code (e.g. the kernel `Random`): ids and other generated
   values come from Node directly (`randomUUID()` from `node:crypto`), held in a named constant when a
   test compares the same value twice; no hardcoded UUID literals.
 
 ## Levels
 
-Each case is tested once, at the lowest level that can observe it.
+Each case is tested once, at the lowest level that can observe it: many unit tests, fewer integration,
+fewest e2e (the test pyramid). What a unit test can check never goes to e2e.
+
+| What is checked | Level |
+|---|---|
+| Logic, state rules, arithmetic, refusals, every edge of an input | unit (inputs: the contract's schema) |
+| SQL, constraints, triggers, row-level security, one adapter against its real dependency | integration |
+| The parts working together: each route's main path, its wiring (one 400, who may call it), flows across features, transactions and requests at once, sign-in, live events | backend e2e |
+| What only a real browser shows | web e2e |
+
+Before an e2e test, ask: which bug would it catch that the levels below cannot? No answer, no test.
+A bug that e2e caught and no lower test did gets a test at the lowest level that can see it.
+
+How each level is set up:
 
 - **Unit** (Vitest): `*.test.ts` / `*.test.tsx` next to the source file.
 - **Integration** (Vitest): `*.int.test.ts` next to an `infra/` adapter, one adapter against its real
-  dependency (e.g. started in a Testcontainer). Run with `npm run check:full`, not at each task group.
+  dependency (e.g. started in a Testcontainer).
 - **Per-app backend e2e** (Vitest): `apps/<service>/test/e2e/*.e2e.test.ts`, one file per spec area,
-  plus exactly one shared `<service>-under-test.ts` (one class: starts the app, holds the shared
-  HTTP calls, error-body checks and seeding; no fixture or fake-service classes).
+  split by logical part once it passes about 500 lines: the files run in parallel, so a long one holds
+  up the whole run. Plus exactly one shared `<service>-under-test.ts` (one class: starts the app, holds
+  the shared HTTP calls, error-body checks and seeding, and any helper two files need; no fixture or
+  fake-service classes).
   - The app's own storage is real: a fresh instance per file, migrated with the app's own
     migrations and emptied before each test.
   - Everything outside the app is mocked at its domain port with `mockDeep<Port>()` (other
