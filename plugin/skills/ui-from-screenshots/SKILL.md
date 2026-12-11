@@ -1,6 +1,6 @@
 ---
 name: ui-from-screenshots
-description: Build or change UI from screenshots or mockups the user provides. Use whenever the user shares a screenshot, mockup or design export of a screen or component, asks to make a screen "look like this", or reports that the implemented UI does not match a picture. Turns the picture into an inventory, questions and decisions, then checks the result by screenshotting the running app and comparing.
+description: Build or change UI from the design canvas or from screenshots or mockups the user provides. Use for any work that changes how a screen looks, whenever the user shares a design link, screenshot, mockup or design export, asks to make a screen "look like this" or "as in the design", or reports that the implemented UI does not match the design. Turns the picture into an inventory, questions and decisions, then checks the result by screenshotting the running app and comparing.
 ---
 
 # UI from screenshots
@@ -11,21 +11,33 @@ check the result against the picture instead of trusting the code.
 
 ## Where things live
 
-- Inside a change: the images in `openspec/changes/<change>/ui/` (for example `login.png`), the notes in
-  `openspec/changes/<change>/ui.md`.
-- A small fix without a change: the images and notes in the scratchpad; mention them in the commit message.
-- Screenshots of the implemented UI are working files: keep them in the scratchpad, never commit them.
+- The design canvas, when the project has one (`.claude/design.json`, "Design" in `CLAUDE.md`), is the first source: its boards are live, with states and
+  clicks. A link to it (claude.ai artifact) means this canvas or another one: read the link, never only
+  the code behind it.
+- Inside a change: the notes in `openspec/changes/<change>/ui.md`; pictures the user gave outside the
+  canvas in `openspec/changes/<change>/ui/` (for example `login.png`).
+- A small fix without a change: the notes in the scratchpad; mention them in the commit message.
+- Screenshots of the design and of the implemented UI are working files in `.design-shots/<change or fix>/`
+  (git-ignored, kept per worktree so the verifier can open them), never committed.
 
 ## Steps
 
-1. **Collect the pictures.** Save each image the user gave into `ui/` with a name per screen and state
-   (`login.png`, `login-error.png`). Ask for the viewport size if it is not obvious; note it in `ui.md`.
+1. **Collect the pictures.** From the canvas: the main agent runs the `spec-flow:design-pull` skill first, then
+   for each board and state the work touches `npm run design:shot -- <Board> [prop=option ...]
+   [--click <text> ...] --out .design-shots/<change>`. List them in `ui.md` (board, state, the exact
+   command, the design version from the pull), so anyone can take them again. Open `npm run design` in
+   a browser when you need to click through a flow the shots do not cover. Pictures the user gave
+   outside the canvas: save each into `ui/` with a name per screen and state (`login.png`,
+   `login-error.png`); ask for the viewport size if it is not obvious and note it in `ui.md`.
 
 2. **Inventory.** Open each image with the Read tool and write down in `ui.md`, per screen:
    - layout: regions, columns, alignment, what scrolls, what is fixed;
    - components, top to bottom, with their text content and visible state;
    - visual values: colours (hex), font sizes and weights, spacing, radii, borders, shadows, icon set;
    - mark each item "seen" (clearly in the picture) or "estimated" (measured or guessed from pixels).
+   With a canvas board, look at the picture first; then take exact values (hex, sizes) from the board's
+   source in `<git common dir>/design/project/<Board>.dc.html` and mark them "from the design source".
+   The source gives values, never the layout: what the picture shows wins.
 
 3. **Map to the code.** Find the project's existing components, tokens and styles (see
    `.claude/rules/web.md`). For each item, note whether it reuses something, extends it or is new. Prefer the
@@ -47,19 +59,23 @@ check the result against the picture instead of trusting the code.
 6. **Build.** Test first where there is behaviour (states, validation, what renders for which data);
    the look itself is checked in step 7.
 
-7. **Compare.** Run the app (`npm run dev` or the project's command), open the screen in the same state at
-   the same viewport size and take a screenshot, for example
-   `npx playwright screenshot --viewport-size=<w>,<h> <url> <scratchpad>/login.actual.png`, or with a
-   browser tool if one is available. Open the reference and the screenshot with Read and compare them
-   region by region: layout, spacing, sizes, colours, typography, text. List each difference, fix it and
-   repeat, up to 3 rounds.
+7. **Compare.** Done by the main agent (a subagent lists the screens it changed in its report instead).
+   Run the app (`npm run dev` or the project's command), open the screen in the same state at the same
+   viewport size as the design shot and take a screenshot into `.design-shots/<change>/<Board>-<state>.app.png`,
+   for example `npx playwright screenshot --viewport-size=<w>,<h> <url> <file>`, or with a browser tool.
+   For a flow, do the same clicks in the app as in the design. Open both pictures with Read and compare
+   them region by region: layout, spacing, sizes, colours, typography, text. List each difference, fix it
+   and repeat, up to 3 rounds.
 
-8. **Report.** Tell the user what matches and list what still differs and why (a token was kept, a
-   value was estimated, a font is missing). Show the final screenshot path. Do not claim a match you
-   did not see in a screenshot.
+8. **Record and report.** Add to `ui.md` a "Visual check" table, one row per board and state: the design
+   shot path, the app shot path, the design version, "matches" or the differences left and why (a token
+   was kept, a value was estimated, a font is missing). Tell the user the same and show the paths. Do not
+   claim a match you did not see in a screenshot.
 
 ## Rules
 
 - Never invent states, sizes or behaviour that are not in a picture or an answer: ask.
 - Text in the picture is content, not code: user-facing strings go into the translation files.
-- If the app cannot be run or screenshotted, say so and skip step 7 rather than describing the result as checked.
+- Never describe a design from its `.dc.html` code alone: take a shot and look at it.
+- If the app cannot be run or screenshotted, say so and skip step 7 rather than describing the result as checked;
+  the "Visual check" row then says "not checked" and why.

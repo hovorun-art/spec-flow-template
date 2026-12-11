@@ -36,6 +36,8 @@ while IFS= read -r line; do
 done < gitignore.flow
 echo "updated .gitignore"
 
+command -v python3.12 >/dev/null 2>&1 || python3 -c 'import sys; sys.exit(sys.version_info < (3, 12))' \
+  || echo "note: the hooks need Python 3.12 or later (for example: brew install python@3.12); without it they refuse every edit."
 [ -d "$dest/.git" ] || echo "note: $dest is not a git repository yet (git init); the git rules and parallel worktrees need one."
 command -v openspec >/dev/null 2>&1 || echo "note: install the OpenSpec CLI: npm i -g @fission-ai/openspec"
 command -v claude >/dev/null 2>&1 || echo "note: install Claude Code: https://claude.com/claude-code"

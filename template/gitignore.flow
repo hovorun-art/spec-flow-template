@@ -1,4 +1,7 @@
 # spec-driven flow: local state of hooks, verifier and agents
 openspec/changes/**/.verdict
 .claude/worktrees/
+.claude/.kabanchik
 .turbo/
+# Screenshots of the design boards and of the app taken to compare them (scripts/design/shot.mjs)
+.design-shots/

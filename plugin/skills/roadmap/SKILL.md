@@ -5,8 +5,8 @@ description: Optional. Build, update or show a project roadmap (docs/roadmap/, o
 
 # Roadmap
 
-The roadmap is an optional planning aid: the flow (`start` → `propose` → `apply` → `archive` →
-`finish`) never needs it, and a project without `docs/roadmap/` is complete. Never create one unless
+The roadmap is an optional planning aid: the flow (`start` → `propose` → `apply` →
+`checks` → `finish`) never needs it, and a project without `docs/roadmap/` is complete. Never create one unless
 the user asks for it.
 
 It turns the concept into an ordered list of changes, so each `/spec-flow:propose` starts from a
@@ -18,14 +18,15 @@ works is decided later, inside its own change, through its `brief.md`.
 - `docs/roadmap/NN-<slug>.md`, one file per milestone; the two-digit prefix sets the order. Separate files
   keep people who plan different milestones out of each other's way.
 - Each file: `# Milestone N: <user-visible outcome>`, one line on what a user can do once it is
-  done, `## Changes` as a table (`Change`, `Intent` in one line, `Depends on`) and `## Open questions`
+  done, `## Changes` as a table (`Change`, `Intent` in one line, `Depends on`, `Status`) and `## Open questions`
   as `- [ ]` items for what the concept does not settle about scope or order.
-- No statuses in the files. Status comes from git and OpenSpec, read from the main checkout:
-  `openspec/changes/archive/*-<name>/` on the main branch means `done`; otherwise a branch named
-  `<name>` (`git branch --list <name>`; a change's branch and worktree carry its name) means
-  `in progress`; neither means `planned`. A change's folder exists only on its own branch until it is
-  merged, so the main checkout's `openspec/changes/` does not show work in progress.
-  So archiving a change never edits the roadmap.
+- A `Status` column, kept by hand: `planned`, `in progress`, `partial: <what is left>`, `done`, or
+  `done in <change>` when a larger change built it. Check it against git and OpenSpec, read from the
+  main checkout: `openspec/changes/archive/*-<name>/` on the main branch means `done`; a branch named
+  `<name>` (`git branch --list <name>`) means `in progress`; then look at the code for items built
+  inside other changes. A change's folder exists only on its own branch until it is merged, so the
+  main checkout's `openspec/changes/` does not show work in progress. Update the column when the user
+  asks for a roadmap review, not on each archive.
 
 ## When
 
@@ -54,7 +55,8 @@ works is decided later, inside its own change, through its `brief.md`.
    milestones that change; to insert a milestone between two others, pick a free number or renumber
    only when the user agrees.
 6. **Show the status.** One compact block: per milestone, its changes with the status derived as
-   "Layout" says, and the next candidates (`planned` changes whose dependencies are `done`).
+   "Layout" says, and the next candidates (`planned` changes whose dependencies are `done`), taken from
+   the milestones that are not a backlog (see "Rules").
 7. **Offer the next step.** Through AskUserQuestion. After writing: commit and the `spec-flow:finish`
    skill, since a change's worktree starts from the main branch and sees the roadmap only once it is
    merged. Otherwise: the `spec-flow:start` skill for a next candidate, or other options that fit.
@@ -62,5 +64,8 @@ works is decided later, inside its own change, through its `brief.md`.
 ## Rules
 
 - No requirements, numbers or behaviour in the roadmap: one line of intent per change.
-- Never write statuses into the files.
 - Never reorder, move or drop items on your own; propose it and ask.
+- A milestone marked as a backlog (today `docs/roadmap/backlog.md`, with no number: ideas for later, outside the direct priority and
+  the flow) is not a stage: it is shown in the status but never counted as the next step, never offered
+  as a next candidate and never blocks a milestone after it. Its items are proposed only when the user
+  names one.

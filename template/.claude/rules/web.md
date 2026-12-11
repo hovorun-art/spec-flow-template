@@ -16,4 +16,6 @@ paths:
   (<!-- TODO: library, e.g. @testing-library/react -->); components get their data through their
   feature's hooks and API calls, and the test fakes the network at `fetch`
   (<!-- TODO: library, e.g. MSW -->).
+- Every button that sends a change is blocked from the click until the answer, through one shared hook;
+  its component test checks that a fast second click sends nothing.
 - Web e2e: Playwright in `apps/web` (task `test:e2e:ui`), main agent only.
