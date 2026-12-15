@@ -5,7 +5,7 @@ argument-hint: <change-name>[: <summary of what was discussed>]
 allowed-tools: Bash(openspec:*)
 ---
 
-Plan change `$ARGUMENTS`: brief → the user's approval → specs → tasks, then the build (`spec-flow:apply`).
+Plan change `$ARGUMENTS`: questions in rounds → brief → the user's approval → specs → tasks, then the build (`spec-flow:apply`).
 No project code is edited before the approval.
 
 1. **Where.** Planning happens in the change's own worktree, on its branch. If
@@ -24,10 +24,26 @@ No project code is edited before the approval.
    What is new goes into the brief's "Database" and "Technical" sections; a conflict with an
    existing spec is a question for the user, not your call.
 
-3. **Create the change.** `openspec new change "<name>"`. If it already exists, ask whether to
+3. **Settle the expensive decisions in rounds**, before the schema and the brief are written, so
+   an answer does not rewrite them. Expensive: the goal and what stays out, what the user can do, the
+   shape of the data, how it moves and what is lost, a new library. Nothing open: skip this step.
+   - A round is one AskUserQuestion call (up to 4 questions, recommended option first) with only the
+     questions that do not depend on each other's answers. After the answers work out what is open
+     now and ask the next round; a question that waits for an answer belongs to a later round.
+   - Ask about data and states through a concrete case with the project's own entities, not in the
+     abstract: "2 of 4 parcels are delivered and the customer cancels the order: what happens to the
+     other two?". Look for the cases that lose data: cancel, failure, repeat, two at once.
+   - When what the user says contradicts the code or a spec, say so at once, name both sides and ask
+     which is right.
+   - Never ask for a fact you can look up, a cheap detail, or what the user already settled (in
+     `spec-flow:explore` too). Something only a picture can answer is asked with the design's shot or
+     an option preview.
+   - Stop when no expensive decision is open. The answers go into `decisions.md` and the brief in step 5.
+
+4. **Create the change.** `openspec new change "<name>"`. If it already exists, ask whether to
    continue it.
 
-4. **Write the artifacts in order.** Repeat until every artifact is `done`:
+5. **Write the artifacts in order.** Repeat until every artifact is `done`:
    - `openspec status --change "<name>" --json` gives each artifact's status; take the next `ready` one.
    - `openspec instructions <artifact-id> --change "<name>" --json` gives its `instruction`,
      `template` and `resolvedOutputPath`. Follow the instruction: it is the rule for that artifact.
@@ -46,13 +62,13 @@ No project code is edited before the approval.
    - **specs**, then **tasks**: only after the hook reported the approval. If something the brief
      does not settle comes up, stop, add it to "To confirm", ask, and get the brief approved again.
 
-5. **Check.** `openspec validate "<name>" --strict` as a Bash call of its own; fix what it reports.
+6. **Check.** `openspec validate "<name>" --strict` as a Bash call of its own; fix what it reports.
 
-6. **Commit** the planning on the change branch: `brief.md`, `decisions.md`, `.decisions-approved`,
+7. **Commit** the planning on the change branch: `brief.md`, `decisions.md`, `.decisions-approved`,
    `specs/`, `tasks.md` and the changed `SCHEMA_FILE`, in a call of its own after the check passed. The marker must be in the commit: the hooks read it in every worktree of
    the change.
 
-7. **Build.** The approval was the go-ahead for the build. The user reads only the brief, so do not
+8. **Build.** The approval was the go-ahead for the build. The user reads only the brief, so do not
    retell the specs or the tasks: one line with the number of scenarios and task groups and the
    commit, then run the `spec-flow:apply` skill for the change right away, without asking.
 

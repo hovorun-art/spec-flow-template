@@ -128,6 +128,9 @@ artifacts:
       confirmed yet, as `- [ ] <assumption> - <why>` or `- [ ] <question>`.
       Never decide those for the user: a point that is not clearly theirs
       goes here, not into Product, Database, Data flow or Technical.
+      The expensive decisions are settled in rounds before the brief is
+      written (step 3 of the `spec-flow:propose` skill), so this list holds
+      only what came up while writing it or in the review.
 
       Resolve the list with the AskUserQuestion tool (see "Asking" in
       CLAUDE.md): questions first, up to 4 per call, each with "Drop this

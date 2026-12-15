@@ -85,8 +85,8 @@ you get there, not before. The whole process and its diagram: `.claude/flow.md`.
    changes no behaviour a user can see, or a docs update) gets a `fix/` or `docs/` branch and skips
    OpenSpec; a change (new or changed behaviour) goes through the steps below. When it is unclear which
    fits, ask the user.
-2. `/spec-flow:propose`: brief → the user's approval (with the choice of a sequential or parallel
-   build) → specs → tasks. The approval is the go-ahead for step 3 only: `/spec-flow:apply` follows
+2. `/spec-flow:propose`: questions in rounds → brief → the user's approval (with the choice of a
+   sequential or parallel build) → specs → tasks. The approval is the go-ahead for step 3 only: `/spec-flow:apply` follows
    without asking.
 3. `/spec-flow:apply`: test first, one task group at a time. It goes on into the `spec-flow:checks`
    skill (a fix does too): the test review, the verifier and the final block start together, side by

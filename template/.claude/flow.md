@@ -38,13 +38,14 @@ flowchart TD
   N3 -- "No, a fresh worktree" --> N6["6 · branch in this worktree, this session<br/>guard_main: no edit on main"]
   N5 --> N6
 
-  N6 -- "Change" --> N7
+  N6 -- "Change" --> N7A
   N6 -- "Fix" --> N23
   N6 -- "Docs" --> N24
   N6 -- "Kabanchik" --> N25
 
   subgraph P["Propose"]
-    N7["7 · /spec-flow:propose: brief.md + decisions.md<br/>schema.prisma edited right away, the brief lists the models<br/>Data flow = sequenceDiagram"] --> N8{"8 · Database or<br/>Data flow block?"}
+    N7A["7a · /spec-flow:propose: the user settles the expensive decisions<br/>in rounds of independent questions<br/>skipped when nothing is open"] --> N7
+    N7["7 · brief.md + decisions.md<br/>schema.prisma edited right away, the brief lists the models<br/>Data flow = sequenceDiagram"] --> N8{"8 · Database or<br/>Data flow block?"}
     N8 -- "Yes" --> N9["9 · brief-reviewer, Opus, change name only<br/>recheck: SendMessage to the same agent<br/>max 2 runs, a hook counts them"]
     N9 --> N10
     N8 -- "No" --> N10{"10 · Anything left<br/>under To confirm?"}
@@ -116,7 +117,7 @@ flowchart TD
   classDef check fill:#fbe0c4,stroke:#d08a3c,color:#3d240b
   classDef stop fill:#e5484d,stroke:#a3262a,color:#ffffff
   classDef done fill:#30a46c,stroke:#1d6b45,color:#ffffff
-  class N2,N4,N11,N12,N20,N25,N36 user
+  class N2,N4,N7A,N11,N12,N20,N25,N36 user
   class N1,N3,N5,N7,N8,N10,N14,N15,N17,N19,N21,N22,N23,N24,N27,N28,N32,N34 agent
   class N6,N13,N18,N35,N37,N38,N40,N41,H1 hook
   class N9,N16,N26,N29,N30,N33,N39 check
