@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: hovorun-art/spec-flow-template
-          ref: v4.0.0
+          ref: v4.1.0
           path: .spec-flow
       - run: mv .spec-flow "$RUNNER_TEMP/spec-flow" && python3 "$RUNNER_TEMP/spec-flow/plugin/hooks/run.py" check_language
       - run: npm ci

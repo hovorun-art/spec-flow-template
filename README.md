@@ -67,6 +67,7 @@ Each rule lives in one file; this is the map, not a second copy.
 
 | Part | What it does | Where |
 |---|---|---|
+| Question rounds | Before the brief, the user settles the decisions that are expensive to change later, in rounds of independent questions about concrete cases | `plugin/skills/propose` |
 | Schema | brief → the user's approval → specs → tasks, in the OpenSpec artifact graph, so `openspec status` shows specs as blocked until the user approves | `template/openspec/schemas/spec-flow/schema.yaml` |
 | Brief and decision log | `brief.md` is the one page the user reads and approves (a product cut and a technical cut); `decisions.md` is the append-only log of why. Specs and tasks are for the agents | the schema's `brief` instruction |
 | Approval | Only the user approves: by typing `/spec-flow:specs-go <change>` or picking "Approve the brief". Editing the brief, or a model of the Prisma schema (`SCHEMA_FILE`), removes the approval | `plugin/hooks/checks/approve.py` |
