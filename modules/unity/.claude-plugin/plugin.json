@@ -1,0 +1,10 @@
+{
+  "name": "flow-unity",
+  "version": "0.1.0",
+  "description": "Unity module of spec-flow: a Tuning table instead of a database in the brief, sandbox scenes before the brief, playtests in the open Editor, and the user's hand check before the final checks.",
+  "author": { "name": "Hovorun Art" },
+  "repository": "https://github.com/hovorun-art/spec-flow-template",
+  "license": "MIT",
+  "keywords": ["spec-flow", "unity", "openspec"],
+  "dependencies": ["spec-flow"]
+}

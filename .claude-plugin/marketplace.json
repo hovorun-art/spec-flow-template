@@ -7,6 +7,11 @@
       "name": "spec-flow",
       "source": "./plugin",
       "description": "Decisions before specs, test first, hooks and an independent verifier"
+    },
+    {
+      "name": "flow-unity",
+      "source": "./modules/unity",
+      "description": "spec-flow for a Unity game: tuning table, sandbox scenes, playtests"
     }
   ]
 }

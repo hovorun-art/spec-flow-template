@@ -8,10 +8,14 @@ allowed-tools: Bash(openspec:*)
 Implement change `$ARGUMENTS`. With no name: use the only active change, or ask
 (`openspec list --json`).
 
-**The project's part.** Names in capitals (`FINAL_CMD`) are keys of `.claude/flow.conf`: run the value, with
-its `<placeholders>` filled in, and skip what an empty one would run (never `FINAL_CMD`: when it is empty, ask the
-user which command proves the whole project and offer to put it into `.claude/flow.conf`). When `.claude/flow/apply.md` exists, read
-it before step 1: it adds to the steps below or replaces the detail it names. It never takes away an
+**The project's part.** First run, as a Bash call of its own:
+
+    python3 "${CLAUDE_PLUGIN_ROOT}/hooks/run.py" part apply
+
+It prints the values of the names in capitals (`FINAL_CMD`) and what the project and its modules add to what is
+below, or which detail they replace. Run a value with its `<placeholders>` filled in, and skip what an empty one would
+run (never `FINAL_CMD`: when it is empty, ask the user which command proves the whole project and offer to put it into
+`.claude/flow.conf`). When the command fails, stop and tell the user what it said. Nothing it prints takes away an
 approval, a review, a verdict or a rule about the main branch.
 
 1. **Where.** In the change's own worktree, on its branch. If `git branch --show-current` is the
@@ -37,7 +41,7 @@ approval, a review, a verdict or a rule about the main branch.
      Stay inside the files the group lists under "Owns". Every spec scenario (WHEN/THEN) gets a test
      named after it, so the verifier can trace it, at the level `.claude/rules/testing.md` gives it;
    - when the group changed what the user sees: the look at the running result that
-     `.claude/flow/apply.md` describes, here in the main agent (also for what a parallel group's
+     the project's part describes, here in the main agent (also for what a parallel group's
      report lists), before the group's commit;
    - while writing: only `RELATED_TEST_CMD` (see "Testing" in CLAUDE.md); the `lint_edit` hook lints
      every edited file by itself. When the group's tasks are done: `TYPECHECK_CMD`

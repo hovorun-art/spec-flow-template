@@ -168,7 +168,8 @@ artifacts:
       question is in the user's language) and "Not yet". Second, without the
       change name, how to build it: "Sequential" (recommended for a small
       change) and "Parallel where groups are independent". A question that
-      `.claude/flow/propose.md` adds to this call comes after them. The approval is the
+      the project's part of `spec-flow:propose` adds to this call comes after
+      them. The approval is the
       go-ahead for the whole build: after it, specs, tasks and the
       implementation follow without another question. Log the build choice in
       decisions.md. The hook records approval only from the user's pick or

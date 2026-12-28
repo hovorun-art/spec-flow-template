@@ -71,6 +71,8 @@ def wants_stdin(name, args):
 def emit(result):
     if result.out:
         print(json.dumps(result.out))
+    if result.text:
+        print(result.text)
     if result.err:
         print(result.err, file=sys.stderr)
     sys.exit(result.code)
@@ -98,7 +100,8 @@ def main():
         raw = sys.stdin.read() if wants_stdin(name, args) else ''
         project = Project.from_env()
         result = run(name, args, raw, project)
-        log.record(name, event_of(raw), result, project)
+        # A command an agent runs itself (part) has no event; its arguments say what it was.
+        log.record(name, event_of(raw) or {'prompt': ' '.join(args)}, result, project)
         emit(result)
     except SystemExit:
         raise

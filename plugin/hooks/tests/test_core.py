@@ -8,6 +8,7 @@ from flowlib.conf import DEFAULTS, Project
 from tests.support import HOOKS_DIR
 
 PLUGIN = os.path.dirname(HOOKS_DIR)
+MODULES = os.path.join(os.path.dirname(PLUGIN), 'modules')
 TEMPLATE = os.path.join(os.path.dirname(PLUGIN), 'template')
 STACK = re.compile(r'\b(npm|npx|vitest|turbo\w*|prisma|payload|unity|check:final)\b|apps/web', re.I)
 KEY = re.compile(r'`([A-Z]+(?:_[A-Z]+)+)`')
@@ -40,9 +41,10 @@ class CoreTest(unittest.TestCase):
         self.assertEqual(conf['FINAL_CMD'], 'npm run check:final')
         self.assertTrue(conf['RELATED_TEST_CMD'].endswith('<files>'))
 
-    def test_every_addition_of_the_template_belongs_to_a_step(self):
-        steps = {name for _, text in texts() for name in re.findall(r'\.claude/flow/([\w-]+)\.md', text)}
-        for path in glob.glob(f'{TEMPLATE}/.claude/flow/*.md'):
+    def test_every_addition_of_the_template_and_the_modules_belongs_to_a_step(self):
+        steps = {name for _, text in texts() for name in re.findall(r'run\.py\"? part ([\w-]+)', text)}
+        parts = glob.glob(f'{TEMPLATE}/.claude/flow/*.md') + glob.glob(f'{MODULES}/*/flow/*.md')
+        for path in parts:
             self.assertIn(os.path.splitext(os.path.basename(path))[0], steps)
 
 

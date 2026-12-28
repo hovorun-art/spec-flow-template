@@ -80,6 +80,16 @@ agent's edit of either asks the user:
   `apply`, `work-on`, `checks`, `finish`, `kabanchik`, and the agents `brief-reviewer` and `change-verifier`. It cannot
   remove an approval, a review, a verdict or a rule about the main branch: the hooks do not read it.
 
+## Modules
+
+A module is a plugin that adds one stack: `flow.conf` (values under the project's), `flow/<step>.md` (text for a step, before
+the project's), and skills, agents and hooks of its own. `modules/unity` is the first one. The project names its modules in
+`MODULES` of `.claude/flow.conf`; a skill prints what applies to its step with `run.py part <step>`, and stops when a named
+module is not installed. A module cannot set the main branch, and a project cannot take away its verifiers or slow commands.
+
+To write one: copy `modules/unity/hooks/` (it tells the core where the module is), change the name in `hooks.json`, and add
+the `flow.conf` and `flow/<step>.md` you need.
+
 To see what the hooks decide, create an empty `flow-log.jsonl` in the shared git directory (`touch "$(git rev-parse
 --git-common-dir)/flow-log.jsonl"`): every hook call is appended there as one JSON line.
 

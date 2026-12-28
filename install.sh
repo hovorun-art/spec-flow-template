@@ -1,7 +1,8 @@
 #!/bin/bash
 # Copy the project side of the spec-driven flow into a project. The hooks, skills and verifier agent
 # come from the spec-flow Claude Code plugin (plugin/), which .claude/settings.json enables.
-#   ./install.sh <project-dir> [--force]
+#   ./install.sh <project-dir> [--force] [--module <name>]
+# --module lays modules/<name>/template/ over the template (a brief of its own, for example); repeat it for more.
 # Existing files are kept (listed as "skip") unless --force is given. The .gitignore lines are appended,
 # never duplicated. Do not run `openspec init --tools claude`: its stock skills and /opsx commands
 # would sit next to the plugin's customised ones and contradict them.
@@ -13,14 +14,32 @@ repo="$(cd "$(dirname "$0")" && pwd)"
 src="$repo/template"
 dest="${1:-}"
 force=""
-[ "${2:-}" = "--force" ] && force=1
-[ -n "$dest" ] || { echo "usage: $0 <project-dir> [--force]" >&2; exit 2; }
+sources=("$src")
+usage() { echo "usage: $0 <project-dir> [--force] [--module <name>]" >&2; exit 2; }
+[ -n "$dest" ] || usage
+shift
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --force) force=1 ;;
+    --module)
+      [ -d "$repo/modules/${2:-?}" ] || { echo "error: no module '${2:-}'; there are: $(ls "$repo/modules")" >&2; exit 2; }
+      [ ! -d "$repo/modules/$2/template" ] || sources=("$repo/modules/$2/template" "${sources[@]}")
+      shift ;;
+    *) usage ;;
+  esac
+  shift
+done
 mkdir -p "$dest"
 dest="$(cd "$dest" && pwd)"
 
-cd "$src"
+# A module's files come first and the template never replaces them.
+laid=$(mktemp)
+for from in "${sources[@]}"; do
+cd "$from"
 find . -type f ! -name gitignore.flow | sort | while read -r f; do
   f="${f#./}"
+  grep -qxF "$f" "$laid" && continue
+  echo "$f" >> "$laid"
   if [ -e "$dest/$f" ] && [ -z "$force" ]; then
     echo "skip  $f"
     continue
@@ -29,6 +48,9 @@ find . -type f ! -name gitignore.flow | sort | while read -r f; do
   cp -p "$f" "$dest/$f"
   echo "copy  $f"
 done
+done
+rm -f "$laid"
+cd "$src"
 
 touch "$dest/.gitignore"
 while IFS= read -r line; do

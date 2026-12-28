@@ -1,0 +1,1 @@
+- Step 5: name in the report what the group changed that the player sees or does; the main agent plays it.

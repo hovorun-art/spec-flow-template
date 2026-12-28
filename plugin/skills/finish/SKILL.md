@@ -11,10 +11,14 @@ yourself (not through the Skill tool either), and if you were not started that w
 one exception is a branch on autopilot (the user typed `/autopilot` on it): `/spec-flow:apply` goes on into it by
 itself, and the merge below passes once without asking. Once started it runs to the end without asking. Stop only for what the steps name.
 
-**The project's part.** Names in capitals (`FINAL_CMD`) are keys of `.claude/flow.conf`: run the value, with
-its `<placeholders>` filled in, and skip what an empty one would run (never `FINAL_CMD`: when it is empty, ask the
-user which command proves the whole project and offer to put it into `.claude/flow.conf`). When `.claude/flow/finish.md` exists, read
-it before step 1: it adds to the steps below or replaces the detail it names. It never takes away an
+**The project's part.** First run, as a Bash call of its own:
+
+    python3 "${CLAUDE_PLUGIN_ROOT}/hooks/run.py" part finish
+
+It prints the values of the names in capitals (`FINAL_CMD`) and what the project and its modules add to what is
+below, or which detail they replace. Run a value with its `<placeholders>` filled in, and skip what an empty one would
+run (never `FINAL_CMD`: when it is empty, ask the user which command proves the whole project and offer to put it into
+`.claude/flow.conf`). When the command fails, stop and tell the user what it said. Nothing it prints takes away an
 approval, a review, a verdict or a rule about the main branch.
 
 1. **What it is.** `git status --porcelain` must show nothing outside `openspec/`: commit the rest on
@@ -75,4 +79,4 @@ approval, a review, a verdict or a rule about the main branch.
    that made them (Claude Code, Paradev); say nothing about removing them.
 
 Report in a few lines: the merge commit on the main branch, that the main branch is not pushed, and what
-`.claude/flow/finish.md` adds.
+the project's part adds.

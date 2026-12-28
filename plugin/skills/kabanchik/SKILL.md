@@ -11,10 +11,14 @@ flow is back and stop.
 While it is on, the flow skills are skipped; CLAUDE.md applies as written (Git, Testing, Code, English
 only), with the differences below.
 
-**The project's part.** Names in capitals (`FINAL_CMD`) are keys of `.claude/flow.conf`: run the value, with
-its `<placeholders>` filled in, and skip what an empty one would run (never `FINAL_CMD`: when it is empty, ask the
-user which command proves the whole project and offer to put it into `.claude/flow.conf`). When `.claude/flow/kabanchik.md` exists, read
-it first: it adds to what is below or replaces the detail it names. It never takes away an
+**The project's part.** First run, as a Bash call of its own:
+
+    python3 "${CLAUDE_PLUGIN_ROOT}/hooks/run.py" part kabanchik
+
+It prints the values of the names in capitals (`FINAL_CMD`) and what the project and its modules add to what is
+below, or which detail they replace. Run a value with its `<placeholders>` filled in, and skip what an empty one would
+run (never `FINAL_CMD`: when it is empty, ask the user which command proves the whole project and offer to put it into
+`.claude/flow.conf`). When the command fails, stop and tell the user what it said. Nothing it prints takes away an
 approval, a review, a verdict or a rule about the main branch.
 
 **The user is in control.** Do what they say, no more. No `/spec-flow:start`, `/spec-flow:propose`, `/spec-flow:apply`; no

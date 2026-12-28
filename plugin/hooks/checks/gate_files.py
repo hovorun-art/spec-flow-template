@@ -28,7 +28,7 @@ from flowlib.files import read_text
 from flowlib.shell import program_and_args, resolve, segments, split_redirects
 
 STATE = re.compile(r'(^|[/\s\'"])\.(decisions-approved|(?:[\w-]+-)?verdict|kabanchik|finish-approved|autopilot'
-                   r'|brief-reviews)\b')
+                   r'|brief-reviews|module-[\w-]+)\b')
 VERIFIER_AGENT = re.compile(r'\.claude/agents/[^/\s\'"]*-verifier[^/\s\'"]*\.md\b')
 GATED = re.compile(r'((?:[^\s\'"]*/)?)openspec/changes/([^/\s\'"]+)/(specs/|tasks\.md)')
 FLOW_CONF = re.compile(r'(^|[/\s\'"])\.claude/flow(\.conf\b|/)')
@@ -48,6 +48,7 @@ STATE_HINTS = {
     'brief-reviews': 'the reviewers hook counts the brief-reviewer starts; a recheck goes to the same agent with '
                      'SendMessage',
 }
+MODULE_HINT = "the module's own SessionStart hook writes it when its plugin is enabled"
 EXTRA_VERDICT_HINT = 'the verifier hook records it from the report of its verifier (the checks skill): run that agent'
 AGENT_REASON = ("Blocked: the hooks record a verifier's verdict as the proof for the archive, so "
                 'agents never write its definition; only the user changes it.')
@@ -70,7 +71,7 @@ def only_read_only_git(command):
 def state_refusal(text):
     name = STATE.search(text).group(2)
     return answer.deny(f'Blocked: .{name} is a state file owned by the spec-flow hooks; agents never write, move or '
-                       f'delete it. Instead: {STATE_HINTS.get(name, EXTRA_VERDICT_HINT)}. If this call does more than that, run the rest as '
+                       f'delete it. Instead: {STATE_HINTS.get(name, MODULE_HINT if name.startswith('module-') else EXTRA_VERDICT_HINT)}. If this call does more than that, run the rest as '
                        'a call without this file.')
 
 
@@ -186,6 +187,9 @@ class Gate:
         if os.path.isfile(os.path.join(root, '.claude', '.kabanchik')):
             return None  # the user's kabanchik mode: no verifier
         folder = os.path.join(root, 'openspec', 'changes', name)
+        if self.project.missing_modules:  # their verifiers are not known
+            return (f"Blocked: MODULES in .claude/flow.conf names {', '.join(self.project.missing_modules)}, which is not "
+                    'installed, so the verdicts it asks for cannot be checked. The user installs and enables that plugin.')
         head = git.git(root, 'rev-parse', 'HEAD') or ''
         reason = self.verdict_block(root, name, '.verdict', 'verifier', head, how)
         for agent, (wanted, file) in self.project.verifiers.items():

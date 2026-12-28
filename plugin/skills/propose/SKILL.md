@@ -8,10 +8,14 @@ allowed-tools: Bash(openspec:*)
 Plan change `$ARGUMENTS`: questions in rounds → brief → the user's approval → specs → tasks, then the build (`spec-flow:apply`).
 No project code is edited before the approval.
 
-**The project's part.** Names in capitals (`FINAL_CMD`) are keys of `.claude/flow.conf`: run the value, with
-its `<placeholders>` filled in, and skip what an empty one would run (never `FINAL_CMD`: when it is empty, ask the
-user which command proves the whole project and offer to put it into `.claude/flow.conf`). When `.claude/flow/propose.md` exists, read
-it before step 1: it adds to the steps below or replaces the detail it names. It never takes away an
+**The project's part.** First run, as a Bash call of its own:
+
+    python3 "${CLAUDE_PLUGIN_ROOT}/hooks/run.py" part propose
+
+It prints the values of the names in capitals (`FINAL_CMD`) and what the project and its modules add to what is
+below, or which detail they replace. Run a value with its `<placeholders>` filled in, and skip what an empty one would
+run (never `FINAL_CMD`: when it is empty, ask the user which command proves the whole project and offer to put it into
+`.claude/flow.conf`). When the command fails, stop and tell the user what it said. Nothing it prints takes away an
 approval, a review, a verdict or a rule about the main branch.
 
 1. **Where.** Planning happens in the change's own worktree, on its branch. If
@@ -26,7 +30,7 @@ approval, a review, a verdict or a rule about the main branch.
    - `docs/product-conventions.md`, and the schema file (`SCHEMA_FILE`; empty means the
      project has none, so skip what is said about it) when the change stores anything.
    - when the change touches what the user sees: the pictures of it (the user's, or what
-     `.claude/flow/propose.md` names), looked at as pictures, not as code.
+     the project's part names), looked at as pictures, not as code.
    What is new goes into the brief's "Database" and "Technical" sections; a conflict with an
    existing spec is a question for the user, not your call.
 
@@ -63,7 +67,7 @@ approval, a review, a verdict or a rule about the main branch.
      sees the brief (how often: "The brief and the decisions" below).
    - **approval**: never write it. Settle every item under "To confirm" and offer approval the
      way the brief instruction says (the order of the questions, the exact "Approve the brief"
-     label), with the questions `.claude/flow/propose.md` adds to that call. A hook records the approval. If the user does not approve, stop and say what is
+     label), with the questions the project's part adds to that call. A hook records the approval. If the user does not approve, stop and say what is
      still open.
    - **specs**, then **tasks**: only after the hook reported the approval. If something the brief
      does not settle comes up, stop, add it to "To confirm", ask, and get the brief approved again.
