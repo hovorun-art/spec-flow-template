@@ -85,7 +85,8 @@ class ModulesTest(TempDirs):
         for event in (tool_event('Write', self.repo, file_path=path), bash(f'echo /tmp > {path}', self.repo)):
             self.assertEqual(gate_files.check(event, project).decision, 'deny')
 
-UNITY = os.path.join(os.path.dirname(os.path.dirname(HOOKS_DIR)), 'modules', 'unity')
+MODULES = os.path.join(os.path.dirname(os.path.dirname(HOOKS_DIR)), 'modules')
+UNITY = os.path.join(MODULES, 'unity')
 
 
 class UnityTest(TempDirs):
@@ -116,6 +117,69 @@ class UnityTest(TempDirs):
         for name in os.listdir(f'{UNITY}/flow'):
             with self.subTest(name):
                 self.assertIn('Added by the module flow-unity', part.part(Project(self.repo), name[:-3]).text)
+
+
+class EveryModuleTest(unittest.TestCase):
+    def test_a_module_registers_under_its_plugin_name_and_is_in_the_marketplace(self):
+        root = os.path.dirname(MODULES)
+        with open(f'{root}/.claude-plugin/marketplace.json', encoding='utf-8') as found:
+            offered = {plugin['name']: plugin['source'] for plugin in json.load(found)['plugins']}
+        for module in os.listdir(MODULES):
+            with self.subTest(module), open(f'{MODULES}/{module}/.claude-plugin/plugin.json', encoding='utf-8') as found:
+                name = json.load(found)['name']
+                with open(f'{MODULES}/{module}/hooks/hooks.json', encoding='utf-8') as hooks:
+                    self.assertIn(f'register.sh\\" {name}"', hooks.read())
+                self.assertEqual(offered.get(name), f'./modules/{module}')
+
+    def test_the_copies_of_the_register_script_are_the_same(self):
+        copies = set()
+        for module in os.listdir(MODULES):
+            with open(f'{MODULES}/{module}/hooks/register.sh', encoding='utf-8') as script:
+                copies.add(script.read())
+        self.assertEqual(len(copies), 1)
+
+
+class InstallTest(TempDirs):
+    def install(self, *modules):
+        folder = self.tmp()
+        args = [word for module in modules for word in ('--module', module)]
+        subprocess.run([f'{os.path.dirname(MODULES)}/install.sh', folder, *args], check=True, capture_output=True)
+        subprocess.run(['git', '-C', folder, 'init', '-q'], check=True)
+        for module in os.listdir(MODULES):
+            subprocess.run(['sh', f'{MODULES}/{module}/hooks/register.sh', f'flow-{module}'], check=True,
+                           env={**os.environ, 'CLAUDE_PROJECT_DIR': folder})
+        return folder
+
+    def read(self, path):
+        with open(path, encoding='utf-8') as found:
+            return found.read()
+
+    def test_a_unity_project_gets_nothing_of_the_web(self):
+        folder = self.install('unity')
+        for path in ('turbo.json', 'scripts/design', '.claude/rules/web.md', '.claude/rules/backend.md', '.github/workflows'):
+            self.assertFalse(os.path.exists(f'{folder}/{path}'), path)
+        texts = self.read(f'{folder}/CLAUDE.md') + self.read(f'{folder}/.claude/settings.json')
+        self.assertNotRegex(texts, r'npm|npx|Turborepo')
+        self.assertEqual(Project(folder).conf['FINAL_CMD'], 'scripts/check-final.sh')
+
+    def test_react_brings_node_with_it_and_before_it(self):
+        folder = self.install('react')
+        project = Project(folder)
+        self.assertEqual(list(project.modules), ['flow-node', 'flow-react'])
+        self.assertEqual(project.conf['FINAL_CMD'], 'npm run check:final')
+        self.assertTrue(project.conf['RELATED_TEST_CMD'].endswith('<files>'))
+        claude = self.read(f'{folder}/CLAUDE.md')
+        self.assertEqual([claude.count(title) for title in ('## Node', '## React', '## Design')], [1, 1, 1])
+        settings = json.loads(self.read(f'{folder}/.claude/settings.json'))
+        self.assertEqual(sorted(settings['enabledPlugins']), ['flow-node@spec-flow', 'flow-react@spec-flow', 'spec-flow@spec-flow'])
+        self.assertIn('Bash(npm run check:final)', settings['permissions']['allow'])
+        self.assertIn('Bash(git status:*)', settings['permissions']['allow'])
+
+    def test_an_unknown_module_is_refused(self):
+        done = subprocess.run([f'{os.path.dirname(MODULES)}/install.sh', self.tmp(), '--module', 'nope'],
+                              capture_output=True, text=True)
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn('node', done.stderr)
 
 
 if __name__ == '__main__':

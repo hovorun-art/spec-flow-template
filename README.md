@@ -21,9 +21,11 @@ The repo has two parts:
 ## Installation
 
 ```bash
-./install.sh <project-dir>          # leaves existing files untouched
-./install.sh <project-dir> --force  # overwrite
+./install.sh <project-dir> --module react   # leaves existing files untouched; --force overwrites
 ```
+
+`--module` names a stack: `node`, `react` (brings `node` with it) or `unity`; repeat it for more. Without one you get the
+core alone and set the check commands yourself.
 
 The project's `.claude/settings.json` declares the marketplace and enables `spec-flow@spec-flow`;
 Claude Code offers to install it once you trust the folder. By hand:
@@ -31,6 +33,7 @@ Claude Code offers to install it once you trust the folder. By hand:
 ```bash
 claude plugin marketplace add hovorun-art/spec-flow-template   # or a local path to this repo
 claude plugin install spec-flow@spec-flow
+claude plugin install flow-react@spec-flow                     # one per module
 ```
 
 Then fill in:
@@ -39,13 +42,13 @@ Then fill in:
 |---|---|
 | `.claude/flow.conf` | main branch, the check commands, schema file, dependency install, test-first and English-only settings |
 | `.claude/flow/<step>.md` | what one step does differently here (optional; see "The core and the project's part") |
-| `CLAUDE.md` | `TODO` blocks: project description, services, the design canvas (or drop that section) |
-| `package.json` | the root scripts `check`, `check:final`, `design`, `design:shot` from `.claude/rules/tooling.md` |
+| `CLAUDE.md` | `TODO` blocks: project description, services, with react the design canvas (or drop that section) |
+| `package.json` (node, react) | the root scripts from `.claude/rules/tooling.md` |
 | `docs/product-conventions.md` | the defaults agents use instead of asking |
 | `.claude/rules/*.md` | `TODO` blocks: logger, test and UI libraries; adjust the rules and their `paths` to the project |
 | `openspec/config.yaml` | `context`: what the product is and the stack |
 | `docs/concept.md` | the overall idea |
-| `.github/workflows/checks.yml` | the full checks, for CI; pin the plugin ref |
+| `.github/workflows/checks.yml` (node) | the full checks, for CI; pin the plugin ref |
 
 Then describe what to build: the `spec-flow:start` skill puts the work on its own branch in a fresh worktree.
 A roadmap is optional: the `spec-flow:roadmap` skill turns `docs/concept.md` into `docs/roadmap/`, one
@@ -58,10 +61,10 @@ Updating: the plugin updates through `claude plugin update`. The schema in
 `openspec/schemas/spec-flow/` belongs to the project; refresh it with `./install.sh <dir> --force`
 (which also overwrites the other template files) or copy it by hand.
 
-From 4.x to 5.0: the skills no longer know npm or Prisma. Add `RELATED_TEST_CMD`, `TYPECHECK_CMD`, `CHECK_CMD`,
-`FINAL_CMD`, `AUDIT_CMD` and `GENERATE_CMD` to `.claude/flow.conf` (the template has the npm values), and copy
-`template/.claude/flow/`: the steps of the design canvas moved there. Without the commands the related tests and the
-typecheck are not run while building, and the final block asks for its command.
+From 4.x to 5.0: the core no longer knows npm, Prisma or the design canvas. For a project on the old template: install the
+plugins `flow-node` and `flow-react`, enable them in `.claude/settings.json`, set `MODULES='flow-node flow-react'` in
+`.claude/flow.conf`, and start a new session. `design-pull` and `ui-from-screenshots` are now `/flow-react:...`. Until then
+the related tests and the typecheck are not run while building, and the final block asks for its command.
 
 From 3.x to 4.0: `/spec-flow:archive` is gone (`/spec-flow:finish` archives and merges); `npm run check:full`
 and `test:e2e` became `npm run check:final` through `scripts/one-at-a-time.sh`; the hooks need Python 3.12;
@@ -82,13 +85,33 @@ agent's edit of either asks the user:
 
 ## Modules
 
-A module is a plugin that adds one stack: `flow.conf` (values under the project's), `flow/<step>.md` (text for a step, before
-the project's), and skills, agents and hooks of its own. `modules/unity` is the first one. The project names its modules in
-`MODULES` of `.claude/flow.conf`; a skill prints what applies to its step with `run.py part <step>`, and stops when a named
-module is not installed. A module cannot set the main branch, and a project cannot take away its verifiers or slow commands.
+A module is a plugin that adds one stack:
 
-To write one: copy `modules/unity/hooks/` (it tells the core where the module is), change the name in `hooks.json`, and add
-the `flow.conf` and `flow/<step>.md` you need.
+| Module | What it adds |
+|---|---|
+| `flow-node` | npm, Turborepo, Vitest and Prisma commands; the backend, testing and tooling rules; CI |
+| `flow-react` | the design canvas, building screens from pictures, the visual check of a change; needs `flow-node` |
+| `flow-unity` | a Tuning table in the brief, sandbox scenes, playtests, the user's hand check (a prototype: `modules/unity/README.md`) |
+
+What is in one, all of it optional except `hooks/`:
+
+| In `modules/<name>/` | Used |
+|---|---|
+| `hooks/register.sh` | at every session start: tells the core where the module is |
+| `flow.conf` | live: values under the project's |
+| `flow/<step>.md` | live: text for a step, before the project's |
+| `skills/`, `agents/` | live, as in any plugin |
+| `template/` | copied by `install.sh`: whole files, over the template's |
+| `parts/` | copied by `install.sh`: added to the end of the template's file of the same path; a `.json` is merged |
+
+"Live" parts reach every project with a plugin update. Copied files belong to the project.
+
+The project names its modules in `MODULES` of `.claude/flow.conf`; a skill prints what applies to its step with
+`run.py part <step>`, and stops when a named module is not installed. A module cannot set the main branch, and a project
+cannot take away its verifiers or slow commands.
+
+To write one: copy `hooks/` of a module, change the name in `hooks.json`, add the parts you need and an entry in
+`.claude-plugin/marketplace.json`.
 
 To see what the hooks decide, create an empty `flow-log.jsonl` in the shared git directory (`touch "$(git rev-parse
 --git-common-dir)/flow-log.jsonl"`): every hook call is appended there as one JSON line.
@@ -113,10 +136,10 @@ Each rule lives in one file; this is the map, not a second copy.
 | Git | Commits and pushes of a work branch need no approval, and neither does merging the main branch into it; a merge into the main branch passes once after the user typed `/spec-flow:finish` (or on autopilot); other merges, history rewrites and pushes to it ask the user | `plugin/hooks/checks/guard_git.py`, `plugin/skills/finish` |
 | Switches | `/autopilot` merges the branch by itself when all passes; `/spec-flow:kabanchik` lets the user drive without the flow. Only the user's typed command sets them | `plugin/hooks/checks/approve.py`, `plugin/skills/kabanchik` |
 | Bash and images | No heredocs in Bash; changing an image's base distribution asks the user | `plugin/hooks/checks/{guard_heredoc,guard_images}.py` |
-| Design | A local, clickable copy of a claude.ai Design canvas, and screenshots of it to compare the app with | `plugin/skills/design-pull`, `template/scripts/design/` |
+| Design (react) | A local, clickable copy of a claude.ai Design canvas, and screenshots of it to compare the app with | `modules/react/skills/design-pull`, `modules/react/template/scripts/design/` |
 | Language | English only outside the translation files, checked on every edit and in CI | `plugin/hooks/checks/check_language.py` |
 | Parallel groups | Only when the user chooses it: one subagent per task group in its own worktree, cherry-picked onto the change branch | `plugin/skills/apply`, `plugin/skills/work-on` |
-| GitHub | A CI workflow with the same checks, and a PR template that links the change and the verdict | `template/.github/` |
+| GitHub | A PR template that links the change and the verdict; with node a CI workflow with the same checks | `template/.github/`, `modules/node/template/.github/` |
 
 What the hooks do and do not guarantee: file edits (Write, Edit) are checked by path, so those rules
 hold. A Bash command is judged by its text: a visible write to a guarded file, a commit on the main
@@ -126,7 +149,7 @@ command does. A hook that cannot run its check denies the call (or asks the user
 it pass.
 
 Skills (`/spec-flow:<name>`), all written for this flow: `start`, `explore`, `propose`, `specs-go`,
-`update`, `apply`, `work-on`, `checks`, `finish`, `kabanchik`, `design-pull`, `ui-from-screenshots`, and the
+`update`, `apply`, `work-on`, `checks`, `finish`, `kabanchik`, and the
 optional `roadmap`. The whole process, with a diagram: `template/.claude/flow.md`.
 
 ## Developing the plugin

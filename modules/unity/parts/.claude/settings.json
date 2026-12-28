@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(scripts/check.sh)",
+      "Bash(scripts/check-final.sh)",
+      "Bash(scripts/clone-library.sh)",
+      "Bash(scripts/unity/compile.sh)",
+      "Bash(scripts/unity/test.sh:*)",
+      "Bash(unity command:*)",
+      "Bash(unity projects open:*)",
+      "Bash(unity projects list:*)"
+    ]
+  }
+}

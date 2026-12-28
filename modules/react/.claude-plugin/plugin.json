@@ -1,0 +1,10 @@
+{
+  "name": "flow-react",
+  "version": "0.1.0",
+  "description": "React module of spec-flow: the design canvas as a local clickable copy, building screens from pictures, and the visual check of a change.",
+  "author": { "name": "Hovorun Art" },
+  "repository": "https://github.com/hovorun-art/spec-flow-template",
+  "license": "MIT",
+  "keywords": ["spec-flow", "react", "openspec"],
+  "dependencies": ["spec-flow", "flow-node"]
+}

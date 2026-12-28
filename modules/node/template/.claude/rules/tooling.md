@@ -9,14 +9,11 @@ paths:
 
 # Scripts, tasks and the Turborepo cache
 
-<!-- TODO: keep in sync with the root and workspace package.json scripts; drop the design scripts when the
-project has no design canvas. -->
+<!-- TODO: keep in sync with the root and workspace package.json scripts. -->
 Root `package.json` (with a `packageManager` field, which Turborepo requires):
 ```json
 "check":       "TURBO_CACHE_DIR=\"$(git rev-parse --path-format=absolute --git-common-dir)/turbo-cache\" scripts/one-at-a-time.sh --any-base turbo run typecheck lint test:unit",
-"check:final": "TURBO_CACHE_DIR=\"$(git rev-parse --path-format=absolute --git-common-dir)/turbo-cache\" scripts/one-at-a-time.sh sh -c 'turbo run typecheck lint test:unit build && turbo run test:integration test:e2e test:e2e:ui --concurrency=1'",
-"design":      "node scripts/design/serve.mjs",
-"design:shot": "node scripts/design/shot.mjs"
+"check:final": "TURBO_CACHE_DIR=\"$(git rev-parse --path-format=absolute --git-common-dir)/turbo-cache\" scripts/one-at-a-time.sh sh -c 'turbo run typecheck lint test:unit build && turbo run test:integration test:e2e test:e2e:ui --concurrency=1'"
 ```
 
 Each workspace defines the tasks it has: `typecheck` (`tsc --noEmit`), `lint` (`eslint . --cache

@@ -296,7 +296,7 @@ artifacts:
       - Under the heading, one line: `Owns:` (the only files or folders the
         group may create or edit; no file is owned by two groups),
         `Depends on:` (group numbers, or none) and `Done when:` (the command
-        that proves it, usually `npm run check`). Groups that do not depend
+        that proves it, usually `CHECK_CMD`). Groups that do not depend
         on each other may run in parallel if the user chooses so.
       - Shared foundations (contracts, interfaces, shared files such as the
         entry point, config, locale files) go into group 1, or into a last
@@ -321,7 +321,7 @@ artifacts:
 
       ## 1. Retry policy in job-service
 
-      Owns: apps/job-service/src/{domain,infra}/retry/** · Depends on: none · Done when: npm run check
+      Owns: apps/job-service/src/{domain,infra}/retry/** · Depends on: none · Done when: CHECK_CMD passes
 
       - [ ] 1.1 Test "Failed job is retried up to the configured limit" (retry-policy.test.ts)
       - [ ] 1.2 RetryPolicy interface and PRetryRetryPolicy

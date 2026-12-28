@@ -1,5 +1,3 @@
-# Verifying in this project
-
 - Step 6, the visual match ("Design" in `CLAUDE.md`), when the project has `.claude/design.json`: every change that alters how
   a screen looks (a `ui.md`, or code under `apps/web/src` that renders something) needs the "Visual check" table, with a row
   for every board and state it touched. A change that alters no screen needs no screenshots.

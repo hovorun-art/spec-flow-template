@@ -22,7 +22,7 @@ check the result against the picture instead of trusting the code.
 
 ## Steps
 
-1. **Collect the pictures.** From the canvas: the main agent runs the `spec-flow:design-pull` skill first, then
+1. **Collect the pictures.** From the canvas: the main agent runs the `flow-react:design-pull` skill first, then
    for each board and state the work touches `npm run design:shot -- <Board> [prop=option ...]
    [--click <text> ...] --out .design-shots/<change>`. List them in `ui.md` (board, state, the exact
    command, the design version from the pull), so anyone can take them again. Open `npm run design` in

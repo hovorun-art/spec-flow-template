@@ -1,45 +1,40 @@
 #!/bin/bash
 # Copy the project side of the spec-driven flow into a project. The hooks, skills and verifier agent
 # come from the spec-flow Claude Code plugin (plugin/), which .claude/settings.json enables.
-#   ./install.sh <project-dir> [--force] [--module <name>]
-# --module lays modules/<name>/template/ over the template (a brief of its own, for example); repeat it for more.
-# Existing files are kept (listed as "skip") unless --force is given. The .gitignore lines are appended,
-# never duplicated. Do not run `openspec init --tools claude`: its stock skills and /opsx commands
+#   ./install.sh <project-dir> [--force] [--module <name>]...
+# --module adds a stack from modules/ (node, react, unity), with the modules it depends on; compose.py lays them
+# over the template. Existing files are kept (listed as "skip") unless --force is given. The .gitignore lines are
+# appended, never duplicated. Do not run `openspec init --tools claude`: its stock skills and /opsx commands
 # would sit next to the plugin's customised ones and contradict them.
 set -euo pipefail
 for cmd in git python3; do
   command -v "$cmd" >/dev/null 2>&1 || { echo "error: '$cmd' is required (the hooks use it)" >&2; exit 1; }
 done
 repo="$(cd "$(dirname "$0")" && pwd)"
-src="$repo/template"
+usage() { echo "usage: $0 <project-dir> [--force] [--module <name>]..." >&2; exit 2; }
 dest="${1:-}"
-force=""
-sources=("$src")
-usage() { echo "usage: $0 <project-dir> [--force] [--module <name>]" >&2; exit 2; }
-[ -n "$dest" ] || usage
+case "$dest" in ''|--*) usage ;; esac
 shift
+force=""
+modules=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --force) force=1 ;;
-    --module)
-      [ -d "$repo/modules/${2:-?}" ] || { echo "error: no module '${2:-}'; there are: $(ls "$repo/modules")" >&2; exit 2; }
-      [ ! -d "$repo/modules/$2/template" ] || sources=("$repo/modules/$2/template" "${sources[@]}")
-      shift ;;
+    --module) [ -n "${2:-}" ] || usage; modules+=("$2"); shift ;;
     *) usage ;;
   esac
   shift
 done
+
+src=$(mktemp -d)
+trap 'rm -rf "$src"' EXIT
+plugins=$(python3 "$repo/compose.py" "$src" ${modules[@]+"${modules[@]}"})
 mkdir -p "$dest"
 dest="$(cd "$dest" && pwd)"
 
-# A module's files come first and the template never replaces them.
-laid=$(mktemp)
-for from in "${sources[@]}"; do
-cd "$from"
+cd "$src"
 find . -type f ! -name gitignore.flow | sort | while read -r f; do
   f="${f#./}"
-  grep -qxF "$f" "$laid" && continue
-  echo "$f" >> "$laid"
   if [ -e "$dest/$f" ] && [ -z "$force" ]; then
     echo "skip  $f"
     continue
@@ -48,9 +43,6 @@ find . -type f ! -name gitignore.flow | sort | while read -r f; do
   cp -p "$f" "$dest/$f"
   echo "copy  $f"
 done
-done
-rm -f "$laid"
-cd "$src"
 
 touch "$dest/.gitignore"
 while IFS= read -r line; do
@@ -68,6 +60,8 @@ echo "Plugin: .claude/settings.json enables spec-flow@spec-flow from GitHub once
 echo "To install it yourself (or from this local checkout while developing it):"
 echo "  claude plugin marketplace add hovorun-art/spec-flow-template   # or: $repo"
 echo "  claude plugin install spec-flow@spec-flow"
+for plugin in $plugins; do echo "  claude plugin install $plugin@spec-flow"; done
+[ -n "$plugins" ] || echo "note: no --module given: set the check commands in .claude/flow.conf yourself."
 echo
-echo "Next: commit the template on the main branch yourself (Claude never edits or commits on it), then fill the TODOs in CLAUDE.md, openspec/config.yaml, docs/concept.md and .github/workflows/checks.yml,"
+echo "Next: commit the template on the main branch yourself (Claude never edits or commits on it), then fill the TODOs in CLAUDE.md, openspec/config.yaml, docs/concept.md and, with the node module, .github/workflows/checks.yml,"
 echo "set .claude/flow.conf, then tell Claude what to build (the spec-flow:start skill). A roadmap is optional: spec-flow:roadmap."
