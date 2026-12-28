@@ -7,7 +7,7 @@ and removes it again when the approved brief is edited:
   --edited : PostToolUse on Write|Edit|MultiEdit of openspec/changes/<name>/brief.md whose content no longer
              matches the marker's hash. (An edit through Bash leaves the marker; gate_files.py compares the hash
              anyway.)
-The marker also holds the hash of the branch's own lines in the Prisma schema (SCHEMA_FILE in flow.conf, see
+The marker also holds the hash of the branch's own lines in the schema file (SCHEMA_FILE in flow.conf, see
 flowlib/change.py); --edited of that file removes every approval whose schema hash no longer matches (an added index
 keeps it). The typed commands count with and without the plugin's "spec-flow:" prefix.
 A typed /spec-flow:finish [branch] (also "Run /spec-flow:finish", the reply button's text) approves one merge of that branch, else
@@ -60,7 +60,7 @@ def kabanchik_file(root):
 
 
 def schema_edited(root):
-    """After an edit of the Prisma schema: the approvals whose schema no longer holds are removed."""
+    """After an edit of the schema file: the approvals whose schema no longer holds are removed."""
     voided = []
     for name in change.active(root):
         folder = os.path.join(root, 'openspec', 'changes', name)
@@ -69,7 +69,7 @@ def schema_edited(root):
             voided.append(name)
     if not voided:
         return answer.Result()
-    return answer.context('PostToolUse', f"spec-flow: schema.prisma changed a model after the user approved "
+    return answer.context('PostToolUse', f"spec-flow: the schema file (SCHEMA_FILE) changed a model after the user approved "
                           f"{', '.join(voided)}, so the approval was removed. Update the brief's Database block to "
                           'match, show the brief as it is now and offer "Approve the brief" again.')
 

@@ -1,5 +1,5 @@
 """Lint on edit (PostToolUse of Write and Edit): after an edit of a .ts/.tsx file, ESLint runs on that file in its
-workspace (the nearest folder with an eslint.config.js) with --fix, so what it can fix is fixed at once. What it
+workspace (the nearest folder with an ESLint config, the repository root included) with --fix, so what it can fix is fixed at once. What it
 cannot fix, or an ESLint crash, goes back to the agent (exit 2) while the file is still in hand, instead of turning
 up later in `npm run check`. Files of other kinds, files outside a workspace, deleted files and a checkout without
 installed dependencies are left alone.
@@ -10,7 +10,7 @@ import subprocess
 from flowlib import answer
 
 LINTED = ('.ts', '.tsx')
-CONFIG = 'eslint.config.js'
+CONFIGS = ('eslint.config.js', 'eslint.config.mjs', 'eslint.config.cjs', 'eslint.config.ts')
 MAX_LINES = 40
 
 
@@ -19,13 +19,14 @@ def reads_event(args):
 
 
 def workspace_of(path):
-    """The nearest folder above `path` with an ESLint config, below the repository root; or None."""
+    """The nearest folder above `path` with an ESLint config, up to the repository root; or None."""
     folder = os.path.dirname(path)
-    while not os.path.exists(os.path.join(folder, '.git')) and os.path.dirname(folder) != folder:
-        if os.path.isfile(os.path.join(folder, CONFIG)):
+    while True:
+        if any(os.path.isfile(os.path.join(folder, name)) for name in CONFIGS):
             return folder
+        if os.path.exists(os.path.join(folder, '.git')) or os.path.dirname(folder) == folder:
+            return None
         folder = os.path.dirname(folder)
-    return None
 
 
 def eslint_for(workspace):

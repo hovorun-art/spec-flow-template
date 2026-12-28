@@ -169,7 +169,7 @@ class ApproveTest(TempDirs):
         note = self.schema_edited(folder).context
 
         self.assertFalse(self.approved(folder))
-        self.assertIn('schema.prisma', note)
+        self.assertIn('the schema file (SCHEMA_FILE)', note)
         self.assertIn('demo', note)
 
     def test_a_schema_edit_with_no_approved_change_says_nothing(self):

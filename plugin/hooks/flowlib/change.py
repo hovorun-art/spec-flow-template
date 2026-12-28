@@ -1,7 +1,7 @@
 """Files of an OpenSpec change: the approved brief and schema, and the folders of the active changes.
 
 The approval marker holds `sha256:` of brief.md and `schema:`, a hash of the lines the branch itself adds to or
-removes from the Prisma schema (SCHEMA_FILE in flow.conf; a diff against its merge-base with the main branch).
+removes from the schema file (SCHEMA_FILE in flow.conf; a diff against its merge-base with the main branch).
 Merging the main branch in or adding an index leaves that hash as it is; a change to a model voids the approval like
 an edit of the brief. With no SCHEMA_FILE the approval covers the brief alone."""
 import hashlib
@@ -23,7 +23,7 @@ def brief_hash(folder):
 
 
 def schema_hash(root, main):
-    """The hash of the branch's own lines in the Prisma schema, index and blank lines left out."""
+    """The hash of the branch's own lines in the schema file, index and blank lines left out."""
     schema = Project(root).conf['SCHEMA_FILE']
     base = git.git(root, 'merge-base', main, 'HEAD')
     diff = (git.git(root, 'diff', '-U0', base, '--', schema) if schema and base else None) or ''

@@ -68,6 +68,12 @@ class LintEditTest(TempDirs):
         self.assertEqual(self.lint(f'{self.repo}/scripts/x.ts').code, 0)
         self.assertEqual(self.calls(), [])
 
+    def test_a_single_app_with_its_eslint_config_at_the_repository_root_is_linted_there(self):
+        write(f'{self.repo}/eslint.config.mjs', 'export default [];\n')
+        write(f'{self.repo}/src/c.ts', 'export const c = 1;\n')
+        self.lint(f'{self.repo}/src/c.ts')
+        self.assertEqual(self.calls(), [f'{self.repo} --fix --cache --no-warn-ignored src/c.ts'])
+
     def test_without_installed_dependencies_nothing_runs(self):
         os.remove(f'{self.repo}/node_modules/.bin/eslint')
         self.assertEqual(self.lint(f'{self.repo}/apps/web/src/a.ts').code, 0)

@@ -54,6 +54,13 @@ def run(name, args, raw, project):
         return failure(name)
 
 
+def event_of(raw):
+    try:
+        return json.loads(raw) if raw.strip() else {}
+    except ValueError:
+        return {}
+
+
 def wants_stdin(name, args):
     try:
         return importlib.import_module('checks.' + name).reads_event(args)
@@ -86,9 +93,13 @@ def main():
     name, args = sys.argv[1], sys.argv[2:]
     try:
         require_python(name)
+        from flowlib import log
         from flowlib.conf import Project
         raw = sys.stdin.read() if wants_stdin(name, args) else ''
-        emit(run(name, args, raw, Project.from_env()))
+        project = Project.from_env()
+        result = run(name, args, raw, project)
+        log.record(name, event_of(raw), result, project)
+        emit(result)
     except SystemExit:
         raise
     except Exception:

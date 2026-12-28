@@ -48,7 +48,7 @@ artifacts:
 
       **Database** (`Database: no change` when the schema stays as it is).
       A migration is the hardest part to redo, so the user sees the schema
-      itself, not a description of it: edit the Prisma schema (`SCHEMA_FILE`
+      itself, not a description of it: edit the schema file (`SCHEMA_FILE`
       in `.claude/flow.conf`; when it is empty, write the models here) now,
       before the brief, with every new or changed model and enum in
       full (fields, types, nullability, keys, relations with `onDelete`,
@@ -59,7 +59,7 @@ artifacts:
       - The block lists every new or changed model and enum by name, one
         line each with what changed (`Refund: new`, `Order: + status
         (required, default open)`), so the user knows where to look in the
-        diff of `schema.prisma`.
+        diff of that file.
       - Normalized: each fact is stored once. No value copied from another
         row, no column other rows already imply (a counter, a total, a
         "current" index, a status), no shape kept in two tables that one
@@ -167,7 +167,8 @@ artifacts:
       "Approve the brief" (first; this label exactly, in English even when the
       question is in the user's language) and "Not yet". Second, without the
       change name, how to build it: "Sequential" (recommended for a small
-      change) and "Parallel where groups are independent". The approval is the
+      change) and "Parallel where groups are independent". A question that
+      `.claude/flow/propose.md` adds to this call comes after them. The approval is the
       go-ahead for the whole build: after it, specs, tasks and the
       implementation follow without another question. Log the build choice in
       decisions.md. The hook records approval only from the user's pick or
@@ -218,7 +219,11 @@ artifacts:
         updated requirement: copy the ENTIRE block (from `### Requirement:`
         through all scenarios) from the main spec, with the header text
         matching exactly, then edit it. Partial content loses detail at
-        archive. If nothing existing changes, use ADDED instead.
+        archive. If nothing existing changes, use ADDED instead. Every
+        scenario of the main spec stays, under its exact name: validation
+        refuses a block that drops or renames one. To drop or rename a
+        scenario, put the requirement under REMOVED and its new version
+        under ADDED with a new requirement name.
       - **REMOVED Requirements**: MUST include **Reason** and **Migration**
       - **RENAMED Requirements**: name changes only - use FROM:/TO: format
 

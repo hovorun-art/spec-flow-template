@@ -11,8 +11,8 @@ has no unchecked item left, and tells you the result. Never create that file you
 is blocked.
 
 1. Read `openspec/changes/$ARGUMENTS/brief.md`. If it does not exist, stop and say so.
-2. If the hook did not report the approval, something is still open. If the user shared screenshots
-   for this change, run the `spec-flow:ui-from-screenshots` skill first.
+2. If the hook did not report the approval, something is still open. If the user shared pictures
+   for this change, look at them first, as step 2 of the `spec-flow:propose` skill says.
 3. Continue step 5 of the `spec-flow:propose` skill for this change from its next `ready` artifact
    (`openspec status --change "$ARGUMENTS" --json`): **approval** when the brief is not approved
    yet, otherwise **specs**, then **tasks**; then its steps 6 to 8.

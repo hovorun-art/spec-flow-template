@@ -62,7 +62,7 @@
     ],
     "SubagentStart": [
       {
-        "matcher": "^spec-flow:change-verifier$",
+        "matcher": "-verifier$",
         "hooks": [
           { "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/run.py\" verifier start" }
         ]
@@ -70,7 +70,7 @@
     ],
     "SubagentStop": [
       {
-        "matcher": "^spec-flow:change-verifier$",
+        "matcher": "-verifier$",
         "hooks": [
           { "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/run.py\" verifier stop" }
         ]

@@ -9,6 +9,12 @@ hook denies every edit there, docs and instructions included. Every piece of wor
 a fresh worktree, never a branch in the main checkout, and the whole work (propose, apply, finish) stays
 in this session.
 
+**The project's part.** Names in capitals (`FINAL_CMD`) are keys of `.claude/flow.conf`: run the value, with
+its `<placeholders>` filled in, and skip what an empty one would run (never `FINAL_CMD`: when it is empty, ask the
+user which command proves the whole project and offer to put it into `.claude/flow.conf`). When `.claude/flow/start.md` exists, read
+it before step 1: it adds to the steps below or replaces the detail it names. It never takes away an
+approval, a review, a verdict or a rule about the main branch.
+
 1. **Classify the work.** Decide from what the user asked, and ask with AskUserQuestion when unclear:
    - **Fix**: a bug fix that changes no behaviour a user can see (the spec already describes the right
      behaviour, the code does not follow it). Branch `fix/<kebab-name>`, no OpenSpec.
@@ -31,14 +37,14 @@ in this session.
    since the app creates one per session. `git switch -c <branch>` here, from its current commit (the main
    branch's tip, or `origin/<MAIN_BRANCH>` when the local main branch is behind: tell the user, since
    updating it is a pull that needs their approval). Install the dependencies when `DEPS_DIR` is missing
-   (`INSTALL_CMD` from `.claude/flow.conf`).
+   (`INSTALL_CMD`), then always run `GENERATE_CMD`.
 
 4. **The main checkout** (not a linked worktree): ask with AskUserQuestion to confirm a new worktree for
    the work; there is no option to branch here. On the user's yes:
    - `git worktree add -b <branch> .claude/worktrees/<name> <MAIN_BRANCH>`;
-   - install the dependencies there: `INSTALL_CMD`, run in that folder;
+   - install the dependencies there: `INSTALL_CMD`, then `GENERATE_CMD`, run in that folder;
    - copy the git-ignored files listed in `.worktreeinclude` from the main checkout into it, each one that
-     exists, without overwriting;
+     exists, without overwriting; when the permission rules deny it, say so in a line and go on;
    - move this session into it with the EnterWorktree tool (`path`). The conversation keeps its context;
      no new session, no command for the user to paste.
    If the user declines, stop.

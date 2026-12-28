@@ -37,7 +37,8 @@ Then fill in:
 
 | File | What to fill in |
 |---|---|
-| `.claude/flow.conf` | main branch, Prisma schema, dependency install, test-first and English-only settings |
+| `.claude/flow.conf` | main branch, the check commands, schema file, dependency install, test-first and English-only settings |
+| `.claude/flow/<step>.md` | what one step does differently here (optional; see "The core and the project's part") |
 | `CLAUDE.md` | `TODO` blocks: project description, services, the design canvas (or drop that section) |
 | `package.json` | the root scripts `check`, `check:final`, `design`, `design:shot` from `.claude/rules/tooling.md` |
 | `docs/product-conventions.md` | the defaults agents use instead of asking |
@@ -57,9 +58,30 @@ Updating: the plugin updates through `claude plugin update`. The schema in
 `openspec/schemas/spec-flow/` belongs to the project; refresh it with `./install.sh <dir> --force`
 (which also overwrites the other template files) or copy it by hand.
 
+From 4.x to 5.0: the skills no longer know npm or Prisma. Add `RELATED_TEST_CMD`, `TYPECHECK_CMD`, `CHECK_CMD`,
+`FINAL_CMD`, `AUDIT_CMD` and `GENERATE_CMD` to `.claude/flow.conf` (the template has the npm values), and copy
+`template/.claude/flow/`: the steps of the design canvas moved there. Without the commands the related tests and the
+typecheck are not run while building, and the final block asks for its command.
+
 From 3.x to 4.0: `/spec-flow:archive` is gone (`/spec-flow:finish` archives and merges); `npm run check:full`
 and `test:e2e` became `npm run check:final` through `scripts/one-at-a-time.sh`; the hooks need Python 3.12;
 `WORKTREES_DIR` is no longer read. Refresh `CLAUDE.md`, `.claude/rules/`, the schema and `scripts/` too.
+
+## The core and the project's part
+
+The plugin is the core: the stages, the user's approval, the reviews, the verdict and the guards of the main branch. It
+names no stack (`plugin/hooks/tests/test_core.py` checks that). A project changes it in two places, both its own, and an
+agent's edit of either asks the user:
+
+- **`.claude/flow.conf`**: values. The check commands, the slow commands that wait for the end (`SLOW_COMMANDS`), the
+  schema file, extra verifiers (`VERIFIERS`: the archive then needs their PASS or PARTIAL too).
+- **`.claude/flow/<step>.md`**: text. Read at the start of the step, it adds to the step or replaces a detail: how to look
+  at the running app, a preview before the merge, one more question with the approval. The steps are `start`, `propose`,
+  `apply`, `work-on`, `checks`, `finish`, `kabanchik`, and the agents `brief-reviewer` and `change-verifier`. It cannot
+  remove an approval, a review, a verdict or a rule about the main branch: the hooks do not read it.
+
+To see what the hooks decide, create an empty `flow-log.jsonl` in the shared git directory (`touch "$(git rev-parse
+--git-common-dir)/flow-log.jsonl"`): every hook call is appended there as one JSON line.
 
 ## What's inside
 
@@ -70,12 +92,12 @@ Each rule lives in one file; this is the map, not a second copy.
 | Question rounds | Before the brief, the user settles the decisions that are expensive to change later, in rounds of independent questions about concrete cases | `plugin/skills/propose` |
 | Schema | brief → the user's approval → specs → tasks, in the OpenSpec artifact graph, so `openspec status` shows specs as blocked until the user approves | `template/openspec/schemas/spec-flow/schema.yaml` |
 | Brief and decision log | `brief.md` is the one page the user reads and approves (a product cut and a technical cut); `decisions.md` is the append-only log of why. Specs and tasks are for the agents | the schema's `brief` instruction |
-| Approval | Only the user approves: by typing `/spec-flow:specs-go <change>` or picking "Approve the brief". Editing the brief, or a model of the Prisma schema (`SCHEMA_FILE`), removes the approval | `plugin/hooks/checks/approve.py` |
+| Approval | Only the user approves: by typing `/spec-flow:specs-go <change>` or picking "Approve the brief". Editing the brief, or a model of the schema file (`SCHEMA_FILE`), removes the approval | `plugin/hooks/checks/approve.py` |
 | Brief review | A read-only Opus subagent checks the brief's data model against its data flow, at most twice per change | `plugin/agents/brief-reviewer.md`, `plugin/hooks/checks/reviewers.py` |
-| Protected files | Specs and tasks are blocked before approval; no agent writes `.decisions-approved`, `.verdict` or the user's switches; a write to `.claude/flow.conf` asks the user; archive needs the brief as approved, the main branch merged in and the verifier's PASS or PARTIAL | `plugin/hooks/checks/gate_files.py` |
+| Protected files | Specs and tasks are blocked before approval; no agent writes `.decisions-approved`, `.verdict` or the user's switches; a write to `.claude/flow.conf` or `.claude/flow/` asks the user; archive needs the brief as approved, the main branch merged in and the verifier's PASS or PARTIAL | `plugin/hooks/checks/gate_files.py` |
 | Verifier | A read-only Opus subagent checks the code against the specs and the brief; a hook records its verdict and the commit it started on, so the verdict does not come from the main agent | `plugin/agents/change-verifier.md`, `plugin/hooks/checks/verifier.py` |
 | Test review | A read-only Opus subagent looks for missing corner cases, weak assertions and tests at the wrong level, once per branch | `plugin/agents/test-case-reviewer.md` |
-| Checks | While writing: lint on every edit (a hook) and the related unit tests. Once, at the end: the final block (`npm run check:final`) side by side with the reviews; a hook refuses the slow tests before that | `plugin/skills/checks`, `plugin/hooks/checks/{lint_edit,guard_checks}.py`, `template/scripts/one-at-a-time.sh` |
+| Checks | While writing: lint on every edit (a hook) and the related unit tests. Once, at the end: the final block (`FINAL_CMD`) side by side with the reviews; a hook refuses the slow tests before that | `plugin/skills/checks`, `plugin/hooks/checks/{lint_edit,guard_checks}.py`, `template/scripts/one-at-a-time.sh` |
 | Test first | Every scenario gets a test that is seen failing first; `TDD_STRICT=1` blocks source edits until a test has changed on the branch | "Testing" in `template/CLAUDE.md`, `plugin/hooks/checks/tdd_guard.py` |
 | Main branch | Nothing is edited or committed on it; every piece of work gets a branch in a fresh worktree | `plugin/hooks/checks/guard_main.py`, `plugin/skills/start` |
 | Git | Commits and pushes of a work branch need no approval, and neither does merging the main branch into it; a merge into the main branch passes once after the user typed `/spec-flow:finish` (or on autopilot); other merges, history rewrites and pushes to it ask the user | `plugin/hooks/checks/guard_git.py`, `plugin/skills/finish` |

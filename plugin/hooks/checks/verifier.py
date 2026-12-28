@@ -1,4 +1,4 @@
-"""SubagentStart / SubagentStop hooks for the change-verifier subagent.
+"""SubagentStart / SubagentStop hooks for the change-verifier subagent and the extra verifiers (VERIFIERS in flow.conf).
   start    : tell the verifier that its task prompt is not evidence, and remember the commit it starts on
   handback : (PreToolUse of SubagentHandback) record the verdict from the report a background verifier hands
              back. At its SubagentStop there is no final message and the report is not in its transcript yet, so
@@ -14,7 +14,8 @@ The .verdict file: the verdict word, then `commit: <HEAD when the verifier start
 repository), then one `- <gap>` line per gap. The verifier's next run checks only those gaps and the diff since
 that commit; archive needs a PASS or PARTIAL that covers the current code (gate_files.py). A code commit made
 while the verifier was running is therefore not covered by its verdict. Only the plugin's own agent counts: its
-type is exactly `spec-flow:change-verifier`."""
+type is exactly `spec-flow:change-verifier`. An extra verifier counts by the exact type VERIFIERS gives it, and its
+verdict goes the same way to a file of its own (`.look-verdict` for a `look-verifier`)."""
 import json
 import os
 import re
@@ -23,6 +24,7 @@ from flowlib import answer, change, git
 from flowlib.files import read_text
 
 VERIFIER = 'spec-flow:change-verifier'
+VERDICT = '.verdict'
 VERDICT_LINE = re.compile(r'^\s*\**VERDICT:?\**:?\s*\**(PASS|PARTIAL|FAIL)\b', re.M)
 CHANGE_LINE = re.compile(r'^\s*\**CHANGE:?\**:?\s*`?([A-Za-z0-9._-]+)`?\s*$', re.M)
 TRAILER_HELP = ("End your final message with the trailer from your instructions: a line 'CHANGE: <name>' (an "
@@ -89,8 +91,8 @@ def report_of(event, mode):
     return message
 
 
-def record(event, root, folder, message):
-    """Writes .verdict: the word, the commit the run started on, the gaps."""
+def record(event, root, folder, message, file):
+    """Writes the verdict file: the word, the commit the run started on, the gaps."""
     word = VERDICT_LINE.findall(message)[-1]
     tail = message.split('GAPS:', 1)[1] if 'GAPS:' in message else ''
     gaps = [line.strip() for line in tail.splitlines() if re.match(r'\s*[-*] ', line)]
@@ -99,7 +101,7 @@ def record(event, root, folder, message):
         commit = read_text(start_file(event, root) or '').strip() or commit
     except OSError:
         pass
-    with open(os.path.join(folder, '.verdict'), 'w', encoding='utf-8') as verdict:
+    with open(os.path.join(folder, file), 'w', encoding='utf-8') as verdict:
         verdict.write(word + '\n' + (f'commit: {commit}\n' if commit else '')
                       + ''.join(g + '\n' for g in gaps if word != 'PASS'))
 
@@ -113,27 +115,32 @@ def start(event, root):
     return answer.context('SubagentStart', START_NOTE)
 
 
-def finished(event, root, mode):
+def finished(event, root, mode, file):
     message = report_of(event, mode)
     names, folder = CHANGE_LINE.findall(message), ''
     if names:
         folder = os.path.join(root, 'openspec', 'changes', names[-1])
     if not (names and VERDICT_LINE.search(message) and os.path.isdir(folder)):
         # Ask for the trailer only from a verifier that ended with a text message of its own: a hand-back is
-        # never blocked, and a background run that handed back has no final message here.
-        if mode == 'stop' and event.get('last_assistant_message') and not event.get('stop_hook_active'):
+        # never blocked, and a background run that handed back has no final message here. An extra verifier may judge
+        # a fix, which is no change, so its verdict that names none is not asked again.
+        judged_a_fix = file != VERDICT and VERDICT_LINE.search(message)
+        if mode == 'stop' and event.get('last_assistant_message') and not event.get('stop_hook_active') \
+                and not judged_a_fix:
             return answer.stop_block(TRAILER_HELP)
         forget_start(event, root)
         return answer.Result()
-    record(event, root, folder, message)
+    record(event, root, folder, message, file)
     forget_start(event, root)
     return answer.Result()
 
 
 def check(event, project, mode):
-    # The matcher already selects the verifier for start and stop, so a missing type is taken as it there.
+    # The matcher already selects a verifier for start and stop, so a missing type is taken as the change-verifier there.
     # A hand-back counts only when the verifier itself makes it; the main agent's calls carry no type.
-    if (event.get('agent_type') or ('' if mode == 'handback' else VERIFIER)) != VERIFIER:
+    agent = event.get('agent_type') or ('' if mode == 'handback' else VERIFIER)
+    files = {found: file for found, (_, file) in project.verifiers.items()} | {VERIFIER: VERDICT}
+    if agent not in files:
         return answer.Result()
     root = change.session_root(event, project)
-    return start(event, root) if mode == 'start' else finished(event, root, mode)
+    return start(event, root) if mode == 'start' else finished(event, root, mode, files[agent])
