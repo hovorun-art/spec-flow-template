@@ -1,0 +1,10 @@
+{
+  "name": "flow-next",
+  "version": "0.1.0",
+  "description": "Next.js module of spec-flow: one app at the root with Payload CMS inside, its rules and checks, and a preview of a branch before the merge.",
+  "author": { "name": "Hovorun Art" },
+  "repository": "https://github.com/hovorun-art/spec-flow-template",
+  "license": "MIT",
+  "keywords": ["spec-flow", "next", "payload", "openspec"],
+  "dependencies": ["spec-flow", "flow-react"]
+}

@@ -1,0 +1,9 @@
+.next/
+.open-next/
+.wrangler/
+*.tsbuildinfo
+next-env.d.ts
+.eslintcache
+
+# The preview of a branch: its database and log (scripts/preview.py)
+.preview/

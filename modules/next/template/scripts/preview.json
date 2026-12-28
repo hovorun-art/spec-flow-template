@@ -1,0 +1,10 @@
+{
+  "servers": [["scripts/e2e-server.sh"]],
+  "env": {
+    "SITE_PORT": "{site_port}",
+    "SITE_DATA": "{data}",
+    "PAYLOAD_SECRET": "preview-only-secret"
+  },
+  "unset": [],
+  "note": "The admin: {site}/admin"
+}

@@ -1,1 +1,1 @@
-- Step 2, `FINAL_CMD`: Turborepo replays the workspaces the main branch did not touch.
+- Step 2, `FINAL_CMD`: Turborepo replays what the main branch did not touch.

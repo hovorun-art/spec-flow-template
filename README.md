@@ -24,7 +24,7 @@ The repo has two parts:
 ./install.sh <project-dir> --module react   # leaves existing files untouched; --force overwrites
 ```
 
-`--module` names a stack: `node`, `react` (brings `node` with it) or `unity`; repeat it for more. Without one you get the
+`--module` names a stack: `node`, `react` (brings `node` with it), `next` (brings both) or `unity`; repeat it for more. Without one you get the
 core alone and set the check commands yourself.
 
 The project's `.claude/settings.json` declares the marketplace and enables `spec-flow@spec-flow`;
@@ -91,6 +91,7 @@ A module is a plugin that adds one stack:
 |---|---|
 | `flow-node` | npm, Turborepo, Vitest and Prisma commands; the backend, testing and tooling rules; CI |
 | `flow-react` | the design canvas, building screens from pictures, the visual check of a change; needs `flow-node` |
+| `flow-next` | one Next.js app instead of a monorepo, Payload collections as the schema of the brief, a preview of the branch before the merge; needs `flow-react` |
 | `flow-unity` | a Tuning table in the brief, sandbox scenes, playtests, the user's hand check (a prototype: `modules/unity/README.md`) |
 
 What is in one, all of it optional except `hooks/`:
@@ -103,6 +104,7 @@ What is in one, all of it optional except `hooks/`:
 | `skills/`, `agents/` | live, as in any plugin |
 | `template/` | copied by `install.sh`: whole files, over the template's |
 | `parts/` | copied by `install.sh`: added to the end of the template's file of the same path; a `.json` is merged |
+| `without` | read by `install.sh`: files of the modules it depends on that do not fit it |
 
 "Live" parts reach every project with a plugin update. Copied files belong to the project.
 

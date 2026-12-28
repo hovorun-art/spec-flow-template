@@ -2,7 +2,8 @@
 paths:
   - "**/*.test.*"
   - "**/*.spec.*"
-  - "**/{test,tests,Tests,__tests__}/**"
+  - "**/*.e2e.*"
+  - "**/{test,tests,Tests,__tests__,e2e}/**"
 ---
 
 # Writing tests

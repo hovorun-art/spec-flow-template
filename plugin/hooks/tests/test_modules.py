@@ -175,6 +175,26 @@ class InstallTest(TempDirs):
         self.assertIn('Bash(npm run check:final)', settings['permissions']['allow'])
         self.assertIn('Bash(git status:*)', settings['permissions']['allow'])
 
+    def test_next_is_one_app_instead_of_the_monorepo(self):
+        folder = self.install('next')
+        conf = Project(folder).conf
+        self.assertEqual(list(Project(folder).modules), ['flow-node', 'flow-react', 'flow-next'])
+        self.assertEqual((conf['SCHEMA_FILE'], conf['TYPECHECK_CMD'], conf['FINAL_CMD']),
+                         ('src/payload-types.ts', 'npm run typecheck', 'npm run check:final'))
+        for path in ('scripts/design', '.claude/rules/backend.md', 'scripts/remove-test-containers.sh'):
+            self.assertFalse(os.path.exists(f'{folder}/{path}'), path)
+        for path in ('CLAUDE.md', 'turbo.json', 'docs/product-conventions.md', *(f'.claude/rules/{name}.md' for name in ('web', 'testing', 'tooling'))):
+            self.assertNotRegex(self.read(f'{folder}/{path}'), r'apps/|packages/|<workspace>|design:shot|fabric', path)
+        self.assertEqual(self.read(f'{folder}/CLAUDE.md').count('## Design'), 1)
+
+    def test_what_a_module_leaves_out_exists(self):
+        for module in os.listdir(MODULES):
+            path = f'{MODULES}/{module}/without'
+            lines = self.read(path).splitlines() if os.path.exists(path) else []
+            for line in lines:
+                if line and not line.startswith('#'):
+                    self.assertTrue(os.path.exists(f'{MODULES}/{line}'), line)
+
     def test_an_unknown_module_is_refused(self):
         done = subprocess.run([f'{os.path.dirname(MODULES)}/install.sh', self.tmp(), '--module', 'nope'],
                               capture_output=True, text=True)

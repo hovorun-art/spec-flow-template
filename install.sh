@@ -2,7 +2,7 @@
 # Copy the project side of the spec-driven flow into a project. The hooks, skills and verifier agent
 # come from the spec-flow Claude Code plugin (plugin/), which .claude/settings.json enables.
 #   ./install.sh <project-dir> [--force] [--module <name>]...
-# --module adds a stack from modules/ (node, react, unity), with the modules it depends on; compose.py lays them
+# --module adds a stack from modules/ (node, react, next, unity), with the modules it depends on; compose.py lays them
 # over the template. Existing files are kept (listed as "skip") unless --force is given. The .gitignore lines are
 # appended, never duplicated. Do not run `openspec init --tools claude`: its stock skills and /opsx commands
 # would sit next to the plugin's customised ones and contradict them.

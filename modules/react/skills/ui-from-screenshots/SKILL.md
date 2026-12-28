@@ -1,6 +1,6 @@
 ---
 name: ui-from-screenshots
-description: Build or change UI from the design canvas or from screenshots or mockups the user provides. Use for any work that changes how a screen looks, whenever the user shares a design link, screenshot, mockup or design export, asks to make a screen "look like this" or "as in the design", or reports that the implemented UI does not match the design. Turns the picture into an inventory, questions and decisions, then checks the result by screenshotting the running app and comparing.
+description: Build or change UI from the design canvas, from screenshots or mockups the user provides, or from the running app as it looks now. Use for any work that changes how a screen looks, whenever the user shares a design link, screenshot, mockup or design export, asks to make a screen "look like this" or "as in the design", or reports that the implemented UI does not match the design. Turns the picture into an inventory, questions and decisions, then checks the result by screenshotting the running app and comparing.
 ---
 
 # UI from screenshots
@@ -14,6 +14,8 @@ check the result against the picture instead of trusting the code.
 - The design canvas, when the project has one (`.claude/design.json`, "Design" in `CLAUDE.md`), is the first source: its boards are live, with states and
   clicks. A link to it (claude.ai artifact) means this canvas or another one: read the link, never only
   the code behind it.
+- Without a canvas the running app is the reference for everything the user did not ask to change; the user's words and
+  pictures say what changes.
 - Inside a change: the notes in `openspec/changes/<change>/ui.md`; pictures the user gave outside the
   canvas in `openspec/changes/<change>/ui/` (for example `login.png`).
 - A small fix without a change: the notes in the scratchpad; mention them in the commit message.
@@ -29,6 +31,9 @@ check the result against the picture instead of trusting the code.
    a browser when you need to click through a flow the shots do not cover. Pictures the user gave
    outside the canvas: save each into `ui/` with a name per screen and state (`login.png`,
    `login-error.png`); ask for the viewport size if it is not obvious and note it in `ui.md`.
+   Without a canvas, the app as it is: before the first edit, a screenshot of each existing screen and state the work
+   touches, on a phone and a desktop width, as `.design-shots/<change>/<screen>-<state>-<width>.before.png` (step 7 says
+   how). List them in `ui.md` (screen, state, viewport, URL and clicks).
 
 2. **Inventory.** Open each image with the Read tool and write down in `ui.md`, per screen:
    - layout: regions, columns, alignment, what scrolls, what is fixed;
@@ -66,10 +71,14 @@ check the result against the picture instead of trusting the code.
    For a flow, do the same clicks in the app as in the design. Open both pictures with Read and compare
    them region by region: layout, spacing, sizes, colours, typography, text. List each difference, fix it
    and repeat, up to 3 rounds.
+   Without a canvas: a phone and a desktop width (and the size of the user's picture), saved as
+   `<screen>-<state>-<width>.app.png`, next to the user's picture or the "before" screenshot. What was asked for must be
+   there, and nothing else may have moved.
 
-8. **Record and report.** Add to `ui.md` a "Visual check" table, one row per board and state: the design
-   shot path, the app shot path, the design version, "matches" or the differences left and why (a token
-   was kept, a value was estimated, a font is missing). Tell the user the same and show the paths. Do not
+8. **Record and report.** Add to `ui.md` a "Visual check" table, one row per board (or screen, and width) and state: the
+   reference path (the design shot, the user's picture, the "before" screenshot, or "none" for a new screen), the app shot
+   path, the design version if there is one, "matches" or the differences left and why (a token
+   was kept, a value was estimated, a font is missing, it was asked for). Tell the user the same and show the paths. Do not
    claim a match you did not see in a screenshot.
 
 ## Rules

@@ -1,0 +1,10 @@
+# What of the modules this one depends on does not fit one Next.js app, as paths from modules/ (compose.py leaves them out).
+# A file this module has under the same template/ path needs no line here: it replaces the other one.
+node/template/.claude/rules/backend.md
+node/template/scripts/remove-test-containers.sh
+node/parts/CLAUDE.md
+node/parts/.claude/rules/testing.md
+node/parts/docs/product-conventions.md
+react/template/scripts/design
+react/parts/CLAUDE.md
+react/parts/.claude/rules/tooling.md

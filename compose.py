@@ -2,7 +2,8 @@
   python3 compose.py <empty folder> [<module> ...]     a module is a folder of modules/; the ones it depends on come first
 
 From a module: template/ holds whole files (they replace the template's), parts/ holds additions to a file of the same
-path: a .json is merged into it, any other file is added at its end. Prints the plugins the modules are."""
+path: a .json is merged into it, any other file is added at its end. without lists what of the modules it depends on
+does not fit it, as paths from modules/, a file or a folder. Prints the plugins the modules are."""
 import json
 import os
 import shutil
@@ -42,7 +43,8 @@ def with_dependencies(modules):
 
 def files(folder):
     return [os.path.relpath(os.path.join(base, name), folder)
-            for base, _, names in os.walk(folder) for name in sorted(names) if name != '.DS_Store']
+            for base, _, names in os.walk(folder) for name in sorted(names)
+            if name != '.DS_Store' and not base.endswith('__pycache__')]
 
 
 def merged(base, more):
@@ -64,8 +66,25 @@ def add_part(target, part):
     write(target, text)
 
 
-def lay(folder, out):
-    for path in files(folder):
+def left_out(modules):
+    """The files and folders the modules leave out of the ones they depend on (their `without` lists)."""
+    paths = []
+    for module in modules:
+        listed = os.path.join(MODULES, module, 'without')
+        if os.path.isfile(listed):
+            paths += [line.strip() for line in read(listed).splitlines() if line.strip() and not line.startswith('#')]
+    return [os.path.join(MODULES, path) for path in paths]
+
+
+def kept(folder, without):
+    """The files of the folder, as paths from it, without the ones left out."""
+    return [path for path in files(folder)
+            if not any(os.path.join(folder, path) == gone or os.path.join(folder, path).startswith(gone + os.sep)
+                       for gone in without)]
+
+
+def lay(folder, out, without=()):
+    for path in kept(folder, without):
         os.makedirs(os.path.dirname(os.path.join(out, path)), exist_ok=True)
         shutil.copy2(os.path.join(folder, path), os.path.join(out, path))
 
@@ -73,12 +92,13 @@ def lay(folder, out):
 def compose(out, modules):
     modules = with_dependencies(modules)
     names = [manifest(module)['name'] for module in modules]
+    without = left_out(modules)
     lay(os.path.join(HERE, 'template'), out)
     for module in modules:
-        lay(os.path.join(MODULES, module, 'template'), out)
+        lay(os.path.join(MODULES, module, 'template'), out, without)
     for module in modules:
         parts = os.path.join(MODULES, module, 'parts')
-        for path in files(parts):
+        for path in kept(parts, without):
             add_part(os.path.join(out, path), os.path.join(parts, path))
     conf = os.path.join(out, '.claude', 'flow.conf')
     write(conf, read(conf).replace("\nMODULES=''\n", f"\nMODULES='{' '.join(names)}'\n"))

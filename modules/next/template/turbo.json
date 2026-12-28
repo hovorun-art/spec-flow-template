@@ -1,0 +1,10 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "tasks": {
+    "typecheck": { "inputs": ["$TURBO_DEFAULT$", "!docs/**", "!openspec/**", "!.claude/**"] },
+    "lint": { "inputs": ["$TURBO_DEFAULT$", "!docs/**", "!openspec/**", "!.claude/**"] },
+    "test:unit": { "inputs": ["$TURBO_DEFAULT$", "!docs/**", "!openspec/**", "!.claude/**", "!e2e/**"] },
+    "test:integration": { "inputs": ["$TURBO_DEFAULT$", "!docs/**", "!openspec/**", "!.claude/**", "!e2e/**", "!**/*.test.tsx"] },
+    "test:e2e": { "inputs": ["$TURBO_DEFAULT$", "!docs/**", "!openspec/**", "!.claude/**", "!tests/**", "!**/*.test.ts", "!**/*.test.tsx"] }
+  }
+}
