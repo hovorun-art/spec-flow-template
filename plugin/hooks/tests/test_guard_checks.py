@@ -51,6 +51,12 @@ class GuardChecksTest(TempDirs):
         init_repo(self.repo)
         git(self.repo, 'switch', '-q', '-c', 'feature')
 
+    def configure(self):
+        commit(self.repo, files={'.claude/flow.conf': 'MAIN_BRANCH=main\nFINAL_CMD="scripts/check-final.sh"\n'
+                                 'RELATED_TEST_CMD="scripts/unity/test.sh EditMode"\n'
+                                 "SLOW_COMMANDS='test\\.sh PlayMode'\n"})
+        write(os.path.join(self.repo, 'a.cs'), 'unfinished')
+
     def run_check(self, command):
         return guard_checks.check(bash(command, self.repo), Project(self.repo))
 
@@ -70,7 +76,27 @@ class GuardChecksTest(TempDirs):
     def test_the_refusal_says_what_to_run_instead(self):
         reason = self.run_check('npm run check:final').reason
         self.assertIn('checks skill', reason)
-        self.assertIn('npx vitest related', reason)
+        self.assertIn('A subagent lists the slow test files', reason)
+
+    def test_the_refusal_names_the_commands_of_the_project(self):
+        self.configure()
+        reason = self.run_check('scripts/check-final.sh').reason
+        self.assertIn('the checks skill: `scripts/check-final.sh`', reason)
+        self.assertIn('`scripts/unity/test.sh EditMode`', reason)
+
+    def test_the_slow_commands_of_the_project_are_denied(self):
+        self.configure()
+        for command in ('scripts/check-final.sh', 'bash scripts/check-final.sh', './scripts/check-final.sh',
+                        "scripts/unity/test.sh PlayMode 'Boat.*'"):
+            with self.subTest(command):
+                self.assertEqual(self.run_check(command).decision, 'deny')
+
+    def test_the_fast_commands_of_the_project_pass(self):
+        self.configure()
+        for command in ('scripts/check.sh', 'scripts/unity/test.sh EditMode WaveProfileTests',
+                        'cat scripts/check-final.sh'):
+            with self.subTest(command):
+                self.assertEqual(self.run_check(command).decision, 'none')
 
     def test_slow_runs_pass_once_the_work_is_committed(self):
         self.commit('a.ts', 'work')
@@ -133,6 +159,24 @@ class GuardChecksTest(TempDirs):
     def test_slow_runs_pass_in_kabanchik_mode(self):
         write(os.path.join(self.repo, '.claude', '.kabanchik'), 'on\n')
         self.assertEqual(self.run_check('npm run check:final').decision, 'none')
+
+    def test_a_slow_run_is_judged_by_the_folder_the_command_changes_into(self):
+        self.commit('a.ts', 'work')
+        event = bash(f'cd {self.repo} && npm run check:final', self.tmp())
+        self.assertEqual(guard_checks.check(event, Project(self.repo)).decision, 'none')
+
+    def test_a_cd_into_a_folder_with_unfinished_work_is_denied(self):
+        self.commit('a.ts', 'work')
+        unfinished = self.tmp()
+        init_repo(unfinished)
+        self.assertEqual(self.run_check(f'cd {unfinished} && npm run check:final').decision, 'deny')
+
+    def test_a_cd_that_cannot_be_read_is_judged_by_the_folder_before_it(self):
+        self.commit('a.ts', 'work')
+        self.assertEqual(self.run_check('cd "$(git rev-parse --show-toplevel)" && npm run check:final').decision, 'none')
+
+    def test_the_refusal_names_the_folder_it_checked(self):
+        self.assertIn(self.repo, self.run_check('npm run check:final').reason)
 
     def test_tools_other_than_bash_pass(self):
         event = {'tool_name': 'Edit', 'tool_input': {'file_path': 'a.ts'}, 'cwd': self.repo}

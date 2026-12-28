@@ -3,9 +3,11 @@
   openspec/changes/<name>/, which only approve.py creates). The marker holds the sha256 of brief.md at approval,
   so any later edit of brief.md needs a new approval.
 - The state files are never written by an agent, only by the hooks: the approval marker (approve.py, which also
-  removes it when the brief is edited) and .verdict (verifier.py).
-- No agent writes the change-verifier definition (.claude/agents/): the verdict hook trusts its PASS, so only the
-  user changes it.
+  removes it when the brief is edited) and the verdicts (verifier.py).
+- No agent writes the definition of a verifier (.claude/agents/*-verifier.md): the verdict hook trusts its PASS, so only
+  the user changes it. flow.conf and the project's additions to the steps (.claude/flow/) ask the user.
+- A change with the folder of an extra verifier (VERIFIERS in flow.conf) is archived only when its verdict holds too,
+  by the same rules as .verdict below.
 - `openspec archive <name>` runs only when the brief is still the one the user approved, the main branch
   (MAIN_BRANCH in flow.conf) is merged into the change branch, and the verifier gave PASS or PARTIAL
   (PARTIAL's gaps are shown to the user) on the current code: .verdict starts with PASS or
@@ -23,12 +25,13 @@ import re
 
 from flowlib import answer, change, finished, git
 from flowlib.files import read_text
-from flowlib.shell import program_and_args, segments, split_redirects
+from flowlib.shell import program_and_args, resolve, segments, split_redirects
 
-STATE = re.compile(r'(^|[/\s\'"])\.(decisions-approved|verdict|kabanchik|finish-approved|autopilot|brief-reviews)\b')
-VERIFIER_AGENT = re.compile(r'\.claude/agents/[^/\s\'"]*change-verifier[^/\s\'"]*\.md\b')
+STATE = re.compile(r'(^|[/\s\'"])\.(decisions-approved|(?:[\w-]+-)?verdict|kabanchik|finish-approved|autopilot'
+                   r'|brief-reviews|module-[\w-]+)\b')
+VERIFIER_AGENT = re.compile(r'\.claude/agents/[^/\s\'"]*-verifier[^/\s\'"]*\.md\b')
 GATED = re.compile(r'((?:[^\s\'"]*/)?)openspec/changes/([^/\s\'"]+)/(specs/|tasks\.md)')
-FLOW_CONF = re.compile(r'(^|[/\s\'"])\.claude/flow\.conf\b')
+FLOW_CONF = re.compile(r'(^|[/\s\'"])\.claude/flow(\.conf\b|/)')
 WRITES = re.compile(r'>|\b(tee|cp|mv|touch|rm|ln|truncate|dd|install|perl|python3?|node|ruby)\b'
                     r'|\bsed\s+(-[a-zA-Z]*i|--in-place)')
 GATED_WORD = re.compile(r'[^\s\'"<>|;&()]*(?:specs/[^\s\'"<>|;&()]*|tasks\.md)')
@@ -45,10 +48,12 @@ STATE_HINTS = {
     'brief-reviews': 'the reviewers hook counts the brief-reviewer starts; a recheck goes to the same agent with '
                      'SendMessage',
 }
-AGENT_REASON = ("Blocked: the hooks record the change-verifier agent's verdict as the proof for the archive, so "
+MODULE_HINT = "the module's own SessionStart hook writes it when its plugin is enabled"
+EXTRA_VERDICT_HINT = 'the verifier hook records it from the report of its verifier (the checks skill): run that agent'
+AGENT_REASON = ("Blocked: the hooks record a verifier's verdict as the proof for the archive, so "
                 'agents never write its definition; only the user changes it.')
-CONF_REASON = ("Project rule: .claude/flow.conf configures the spec-flow hooks (the main branch, test first, "
-               "English only), so changing it needs the user's approval.")
+CONF_REASON = ("Project rule: .claude/flow.conf and .claude/flow/ configure the spec-flow hooks, steps and reviewers, "
+               "so changing them needs the user's approval.")
 
 
 def only_read_only_git(command):
@@ -66,12 +71,12 @@ def only_read_only_git(command):
 def state_refusal(text):
     name = STATE.search(text).group(2)
     return answer.deny(f'Blocked: .{name} is a state file owned by the spec-flow hooks; agents never write, move or '
-                       f'delete it. Instead: {STATE_HINTS[name]}. If this call does more than that, run the rest as '
+                       f'delete it. Instead: {STATE_HINTS.get(name, MODULE_HINT if name.startswith('module-') else EXTRA_VERDICT_HINT)}. If this call does more than that, run the rest as '
                        'a call without this file.')
 
 
-def gate_reason(name):
-    return (f"Blocked: the brief of change '{name}' is not approved, or brief.md changed after the user approved "
+def gate_reason(name, place):
+    return (f"Blocked: the brief of change '{name}' ({place}) is not approved, or brief.md changed after the user approved "
             'it, so its specs and tasks may not be written. Instead: 1. Write or update '
             f'openspec/changes/{name}/brief.md (Product and Technical hold only what the user said or confirmed; '
             'everything else is an item under "To confirm"). 2. Resolve those items with AskUserQuestion (see '
@@ -95,30 +100,40 @@ class Gate:
     def git_root(self):
         return git.top(self.cwd) or ''
 
-    def project_root(self, prefix, name):
-        """Where `<prefix>openspec/changes/<name>` is. A relative path the cwd does not hold (the cwd is a
-        subfolder and the command changed into the root first) is looked up from the checkout's root."""
+    def project_roots(self, prefix, name, folders=()):
+        """Every place `<prefix>openspec/changes/<name>` can be: a relative path is looked up from the cwd, the
+        checkout's root (the cwd may be a subfolder) and the folders the command changed into. The places that hold
+        the change count; when none does, the cwd's."""
         if os.path.isabs(prefix):
-            return os.path.normpath(prefix)
-        for base in (self.cwd, self.git_root()):
-            root = os.path.normpath(os.path.join(base, prefix))
-            if base and os.path.isdir(os.path.join(root, 'openspec', 'changes', name)):
-                return root
-        return os.path.normpath(os.path.join(self.cwd, prefix))
+            return [os.path.normpath(prefix)]
+        roots = [os.path.normpath(os.path.join(base, prefix)) for base in (self.cwd, self.git_root(), *folders) if base]
+        return [root for root in roots if os.path.isdir(os.path.join(root, 'openspec', 'changes', name))] or roots[:1]
 
-    def approved(self, prefix, name):
-        return change.approved(os.path.join(self.project_root(prefix, name), 'openspec', 'changes', name))
+    def project_root(self, prefix, name):
+        return self.project_roots(prefix, name)[0]
 
-    def after_cd(self, command):
-        """The guarded paths this command names relative to a directory it changed into, made absolute."""
-        base, found = self.cwd, []
+    def unapproved(self, prefix, name, folders=()):
+        """The folder of the named change whose brief is not approved, or None."""
+        if name == 'archive':
+            return None
+        places = [os.path.join(root, 'openspec', 'changes', name) for root in self.project_roots(prefix, name, folders)]
+        return next((place for place in places if not change.approved(place)), None)
+
+    def folders_after_cd(self, command):
+        """The folders this command changes into, one after another."""
+        base, folders = self.cwd, []
         for m in re.finditer(r'(?:^|[;&|\n(])\s*cd\s+("[^"]*"|\'[^\']*\'|[^\s;&|)]+)', command):
-            base = os.path.normpath(os.path.join(base, os.path.expanduser(m.group(1).strip('\'"'))))
-            found.append(base + '/')  # inside specs/ every write counts
-            for word in GATED_WORD.findall(command):
-                if not os.path.isabs(word):
-                    found.append(os.path.normpath(os.path.join(base, word)) + ('/' if word.endswith('/') else ''))
-        return found
+            base = resolve(base, m.group(1).strip('\'"'))
+            folders.append(base)
+        return folders
+
+    @staticmethod
+    def paths_from(folders, command):
+        """The guarded paths this command names from inside openspec/changes (`cd openspec/changes/x && ... tasks.md`)."""
+        words = [word for word in GATED_WORD.findall(command) if not os.path.isabs(word) and 'openspec/changes/' not in word]
+        inside_specs = [folder + '/' for folder in folders]  # there every write counts
+        return inside_specs + [resolve(folder, word) + ('/' if word.endswith('/') else '')
+                               for folder in folders for word in words]
 
     def archived_change(self, command):
         """(name, root) of the change the command archives (`openspec archive <name>`, or the finish skill's
@@ -168,26 +183,42 @@ class Gate:
         if git.branch_exists(root, main) and not git.is_ancestor(root, main, 'HEAD'):
             return (f"Blocked: the main branch ({main}) has commits that are not in this branch, so '{name}' was "
                     f'verified on an outdated base. Merge it in first (`git merge {main}`), then run the final '
-                    'block (`npm run check:final`) again.')
+                    f"block ({self.project.conf['FINAL_CMD'] or 'the checks skill'}) again.")
         if os.path.isfile(os.path.join(root, '.claude', '.kabanchik')):
             return None  # the user's kabanchik mode: no verifier
-        try:
-            lines = read_text(os.path.join(root, 'openspec', 'changes', name, '.verdict')).splitlines()
-        except OSError:
-            return f"Blocked: change '{name}' has no verifier verdict yet, so it may not be archived." + how
-        if not lines or lines[0].strip() not in ('PASS', 'PARTIAL'):
-            return (f"Blocked: the last verifier verdict for '{name}' is "
-                    f"{lines[0].strip() if lines else 'empty'}, not PASS or PARTIAL." + how)
+        folder = os.path.join(root, 'openspec', 'changes', name)
+        if self.project.missing_modules:  # their verifiers are not known
+            return (f"Blocked: MODULES in .claude/flow.conf names {', '.join(self.project.missing_modules)}, which is not "
+                    'installed, so the verdicts it asks for cannot be checked. The user installs and enables that plugin.')
         head = git.git(root, 'rev-parse', 'HEAD') or ''
-        commit = next((l.split(':', 1)[1].strip() for l in lines[1:] if l.startswith('commit:')), '')
-        if head and commit and head != commit and not self.only_tests_and_docs_after(root, commit, main):
-            return (f"Blocked: the verifier's verdict for '{name}' was given on commit {commit[:10]}, but HEAD is "
-                    f'{head[:10]}: the code changed after it.' + how)
+        reason = self.verdict_block(root, name, '.verdict', 'verifier', head, how)
+        for agent, (wanted, file) in self.project.verifiers.items():
+            if not reason and os.path.isdir(os.path.join(folder, wanted)):
+                again = f" Run the {agent} agent on '{name}' after the last code commit; close the gaps of a FAIL and run it again."
+                reason = self.verdict_block(root, name, file, agent, head, again)
+        if reason:
+            return reason
         dirty = [l[3:] for l in (git.output(root, 'status', '--porcelain') or '').splitlines()
                  if not l[3:].strip('"').startswith('openspec/')]
         if head and dirty:
             return (f"Blocked: uncommitted changes outside openspec/ ({', '.join(dirty[:5])}) were not part of the "
                     'verified commit.' + how)
+        return None
+
+    def verdict_block(self, root, name, file, who, head, how):
+        """Why the verdict in `file` does not let the change be archived, or None: it must be PASS or PARTIAL, given on
+        HEAD or on a commit followed only by tests, specs and docs."""
+        try:
+            lines = read_text(os.path.join(root, 'openspec', 'changes', name, file)).splitlines()
+        except OSError:
+            return f"Blocked: change '{name}' has no {who} verdict yet, so it may not be archived." + how
+        if not lines or lines[0].strip() not in ('PASS', 'PARTIAL'):
+            return (f"Blocked: the last {who} verdict for '{name}' is "
+                    f"{lines[0].strip() if lines else 'empty'}, not PASS or PARTIAL." + how)
+        commit = next((l.split(':', 1)[1].strip() for l in lines[1:] if l.startswith('commit:')), '')
+        if head and commit and head != commit and not self.only_tests_and_docs_after(root, commit, self.project.main):
+            return (f"Blocked: the {who}'s verdict for '{name}' was given on commit {commit[:10]}, but HEAD is "
+                    f'{head[:10]}: the code changed after it.' + how)
         return None
 
     def bash(self, command):
@@ -203,9 +234,12 @@ class Gate:
             return answer.deny(AGENT_REASON)
         if FLOW_CONF.search(command):
             return answer.ask(CONF_REASON)
-        for prefix, name, _ in GATED.findall(command) + [g for p in self.after_cd(command) for g in GATED.findall(p)]:
-            if name != 'archive' and not self.approved(prefix, name):
-                return answer.deny(gate_reason(name))
+        folders = self.folders_after_cd(command)
+        for text in [command, *self.paths_from(folders, command)]:
+            for prefix, name, _ in GATED.findall(text):
+                place = self.unapproved(prefix, name, folders)
+                if place:
+                    return answer.deny(gate_reason(name, place))
         return answer.Result()
 
     def path(self, path):
@@ -218,8 +252,9 @@ class Gate:
         if FLOW_CONF.search(path):
             return answer.ask(CONF_REASON)
         m = GATED.search(path)
-        if m and m.group(2) != 'archive' and not self.approved(m.group(1), m.group(2)):
-            return answer.deny(gate_reason(m.group(2)))
+        place = m and self.unapproved(m.group(1), m.group(2))
+        if place:
+            return answer.deny(gate_reason(m.group(2), place))
         return answer.Result()
 
 

@@ -9,6 +9,7 @@ from checks import gate_files
 from tests.support import Project, TempDirs, bash, commit, git, init_repo, tool_event, write
 
 CHANGES = 'openspec/changes'
+LOOK_CONF = 'MAIN_BRANCH=main\nVERIFIERS="flow-unity:look-verifier=look"\n'
 VERDICT = f'{CHANGES}/demo/.verdict'
 MARKER = '.decisions-approved'
 
@@ -31,6 +32,20 @@ def build_project(folder):
 def verdict(folder, word, commit_id=None):
     """What the verifier hook would have recorded (HEAD by default)."""
     write(f'{folder}/{VERDICT}', f'{word}\ncommit: {commit_id or git(folder, "rev-parse", "HEAD")}\n')
+
+
+def look_verdict(folder, word):
+    """A change with reference pictures (look/) and the verdicts both verifier hooks would have recorded."""
+    commit(folder, files={f'{CHANGES}/demo/look/foam.png': 'png', '.claude/flow.conf': LOOK_CONF})
+    verdict(folder, 'PASS')
+    if word:
+        write(f'{folder}/{CHANGES}/demo/.look-verdict', f'{word}\ncommit: {git(folder, "rev-parse", "HEAD")}\n')
+
+
+def look_without_verdict(folder): look_verdict(folder, None)
+def look_pass(folder): look_verdict(folder, 'PASS')
+def look_partial(folder): look_verdict(folder, 'PARTIAL')
+def look_fail(folder): look_verdict(folder, 'FAIL')
 
 
 def pass_here(folder): verdict(folder, 'PASS')
@@ -154,6 +169,18 @@ CASES = [
     ('a relative write after cd into an approved change is allowed', 'Bash',
      'cd openspec/changes/demo && echo x > tasks.md', 'none'),
     ('a write elsewhere after cd is left alone', 'Bash', 'cd src && echo x > specs/a.ts', 'none'),
+    ('a write into an approved change before a cd in a subshell is allowed', 'Bash',
+     'echo x > openspec/changes/demo/tasks.md; (cd src && node a.ts)', 'none'),
+    ('a write into an unapproved change before a cd in a subshell is blocked', 'Bash',
+     'echo x > openspec/changes/draft/tasks.md; (cd src && node a.ts)', 'deny'),
+    ('a write into an approved change after a cd there and back is allowed', 'Bash',
+     'cd apps/x && node a.ts; cd ../.. && echo x > openspec/changes/demo/tasks.md', 'none'),
+    ('a write into an unapproved change after a cd there and back is blocked', 'Bash',
+     'cd apps/x && node a.ts; cd ../.. && echo x > openspec/changes/draft/tasks.md', 'deny'),
+    ('a write into an unknown change before a cd is blocked', 'Bash',
+     'echo x > openspec/changes/nope/tasks.md; cd src', 'deny'),
+    ('an approved change next to an unapproved one does not let it through', 'Bash',
+     'cd src; cd .. && cp openspec/changes/demo/tasks.md openspec/changes/draft/tasks.md', 'deny'),
     ('the kabanchik switch is never written by an agent', 'Write', '__DIR__/.claude/.kabanchik', 'deny'),
     ('the kabanchik switch is never written through Bash', 'Bash', 'touch .claude/.kabanchik', 'deny'),
     ('a project agent named change-verifier is never written', 'Write', '__DIR__/.claude/agents/change-verifier.md', 'deny'),
@@ -195,6 +222,17 @@ CASES = [
     ('under kabanchik archive without a verdict is allowed', 'Bash', 'openspec archive demo -y', 'none', kabanchik_on),
     ('under kabanchik archive while the main branch is ahead is still blocked', 'Bash', 'openspec archive demo', 'deny', kabanchik_main_ahead),
     ('under kabanchik archive of an unapproved brief is still blocked', 'Bash', 'openspec archive demo', 'deny', kabanchik_brief_edited),
+    ('archive of a change with look/ and no look verdict is blocked', 'Bash', 'openspec archive demo', 'deny',
+     look_without_verdict),
+    ('archive of a change with look/ after a look FAIL is blocked', 'Bash', 'openspec archive demo', 'deny', look_fail),
+    ('archive of a change with look/ after a look PASS is allowed', 'Bash', 'openspec archive demo', 'none', look_pass),
+    ('archive of a change with look/ after a look PARTIAL is allowed', 'Bash', 'openspec archive demo', 'none',
+     look_partial),
+    ('the look verdict is never written by an agent', 'Write', '__DIR__/openspec/changes/demo/.look-verdict', 'deny'),
+    ('the look verdict is never written through Bash', 'Bash', 'echo PASS > openspec/changes/demo/.look-verdict', 'deny'),
+    ('a project agent named look-verifier is never written', 'Write', '__DIR__/.claude/agents/look-verifier.md', 'deny'),
+    ('an addition to a step asks the user', 'Write', '__DIR__/.claude/flow/change-verifier.md', 'ask'),
+    ('an addition to a step through Bash asks the user', 'Bash', 'echo x > .claude/flow/checks.md', 'ask'),
     ('archive of an unknown change is left to the CLI', 'Bash', 'openspec archive nope', 'none'),
     ('openspec status is left alone', 'Bash', 'openspec status --change demo --json', 'none'),
 ]
@@ -269,6 +307,16 @@ class GateFilesTest(TempDirs):
                                           Project(folder)).reason
                 self.assertIn(text, reason)
 
+    def test_a_refusal_names_the_folder_of_the_change(self):
+        folder = self.project()
+        event = bash('echo x > openspec/changes/draft/tasks.md', folder)
+        self.assertIn(f'{folder}/openspec/changes/draft', gate_files.check(event, Project(folder)).reason)
+
+    def test_a_write_after_cd_from_outside_the_project_into_an_approved_change_is_allowed(self):
+        folder = self.project()
+        event = bash(f'cd {folder} && echo x > openspec/changes/demo/tasks.md', self.tmp())
+        self.assertEqual(gate_files.check(event, Project(folder)).decision, 'none')
+
     def test_an_archive_refusal_says_why_and_what_to_do(self):
         cases = [
             ('no verdict yet', None, 'has no verifier verdict yet'),
@@ -277,6 +325,8 @@ class GateFilesTest(TempDirs):
             ('uncommitted code', pass_then_dirty_code, 'uncommitted changes outside openspec/'),
             ('the main branch ahead', main_ahead, 'git merge main'),
             ('a brief that changed', pass_then_brief_edited, 'Approve the brief'),
+            ('reference pictures and no look verdict', look_without_verdict, 'has no flow-unity:look-verifier verdict yet'),
+            ('a look FAIL', look_fail, 'flow-unity:look-verifier verdict'),
         ]
         for name, setup, text in cases:
             with self.subTest(name):

@@ -275,7 +275,13 @@ class Judge:
             self.clean = False
 
 
-def verdict(parts, asks, raw):
+def names_a_check(raw, conf):
+    """The command runs a check: a known tool, or a check command of flow.conf (up to its first <placeholder>)."""
+    own = (conf[key].split(' <')[0] for key in ('RELATED_TEST_CMD', 'TYPECHECK_CMD', 'CHECK_CMD', 'FINAL_CMD'))
+    return bool(CHECKS.search(raw)) or any(command and command in raw for command in own)
+
+
+def verdict(parts, asks, raw, conf):
     """The decision for the judged segments: pass unasked, split the command, ask, or say nothing."""
     passing = [text for text, clean, ok, _ in parts if clean and ok]
     if passing and all(clean for _, clean, _, _ in parts) and not asks:
@@ -288,7 +294,7 @@ def verdict(parts, asks, raw):
                            'need): ' + ' && '.join(passing) + '. Run the rest ('
                            + (', '.join(sorted(set(asks))) or 'the other commands') + ') as a separate call.'
                            + (' Checks (lint, typecheck, tests, openspec validate) are always a Bash call of their own, '
-                              'run before the commit and never chained to git.' if CHECKS.search(raw) else ''))
+                              'run before the commit and never chained to git.' if names_a_check(raw, conf) else ''))
     if asks:
         hints = []
         if any(a.startswith(('branch', 'worktree')) for a in asks):
@@ -316,7 +322,7 @@ def check(event, project):
         parts = [judge.judge(seg) for seg in found]
     except Early as stop:
         return stop.result
-    result = verdict(parts, judge.asks, raw)
+    result = verdict(parts, judge.asks, raw, project.conf)
     if result.decision == 'allow':
         for directory, branch in judge.autopilot_merges:
             finished.set_autopilot(directory, branch, False)  # autopilot approves one merge

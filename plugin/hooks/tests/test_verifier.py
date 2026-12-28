@@ -6,6 +6,7 @@ import unittest
 from checks import verifier
 from tests.support import Project, TempDirs, commit, git, init_repo, write
 
+LOOK_CONF = 'MAIN_BRANCH=main\nVERIFIERS="flow-unity:look-verifier=look"\n'
 REPORT = 'All good.\n\nCHANGE: demo\nVERDICT: PASS\nGAPS:\n'
 PARTIAL = 'Gaps.\n\nCHANGE: demo\nVERDICT: PARTIAL\nGAPS:\n- a gap\n'
 
@@ -145,6 +146,32 @@ class VerifierTest(TempDirs):
         folder = self.project()
         self.stop(folder, {'last_assistant_message': 'CHANGE: demo\nVERDICT: FAIL\nCHANGE: demo\nVERDICT: PASS\n'})
         self.assertEqual(self.verdict(folder), 'PASS\n')
+
+    def test_the_look_verifier_records_its_own_verdict_file(self):
+        cases = [
+            ('a hand-back', 'handback', {'tool_input': {'message': PARTIAL}}),
+            ('a final message', 'stop', {'last_assistant_message': PARTIAL, 'stop_hook_active': True}),
+        ]
+        for name, mode, event in cases:
+            with self.subTest(name):
+                folder = self.project()
+                write(f'{folder}/.claude/flow.conf', LOOK_CONF)
+                verifier.check({'agent_type': 'flow-unity:look-verifier'} | event, Project(folder), mode)
+                with open(f'{folder}/openspec/changes/demo/.look-verdict', encoding='utf-8') as recorded:
+                    self.assertEqual((recorded.read(), self.verdict(folder)), ('PARTIAL\n- a gap\n', None))
+
+    def test_the_look_verifier_of_a_fix_is_not_blocked_for_a_change_that_does_not_exist(self):
+        folder = self.project()
+        write(f'{folder}/.claude/flow.conf', LOOK_CONF)
+        result = verifier.check({'agent_type': 'flow-unity:look-verifier',
+                                 'last_assistant_message': 'CHANGE: fix-foam\nVERDICT: PASS\nGAPS:\n'},
+                                Project(folder), 'stop')
+        self.assertEqual(result.out, None)
+
+    def test_a_verifier_that_is_not_in_the_settings_records_nothing(self):
+        folder = self.project()
+        verifier.check({'agent_type': 'other:look-verifier', 'last_assistant_message': REPORT}, Project(folder), 'stop')
+        self.assertFalse(os.path.exists(f'{folder}/openspec/changes/demo/.look-verdict'))
 
     def test_the_block_tells_the_verifier_the_trailer_to_end_with(self):
         folder = self.project()

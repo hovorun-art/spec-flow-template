@@ -15,7 +15,7 @@ and how much it may spend. The skills, agents and hooks of the `spec-flow` plugi
    the verdict and the merge are guarded by hooks; instructions cover the rest.
 4. **Independent checks.** Reviewers and the verifier get only names and paths, never the author's
    reasoning.
-5. **Fast by default.** While building: lint on every edit, the related unit tests, `tsc` per group. The
+5. **Fast by default.** While building: lint on every edit, the related unit tests, the typecheck per group. The
    slow checks run once, at the end, as one block, side by side with the reviews; every review runs once
    (the verifier rechecks after the fixes). Gaps are closed without asking the user, once the final block
    has ended: nothing is edited while it runs, and `/spec-flow:finish` edits no code.
@@ -34,7 +34,7 @@ flowchart TD
   N2 --> N1
   N1 -- "known" --> N3{"3 · Session sits in<br/>the main checkout?"}
   N3 -- "Yes" --> N4["4 · User confirms a new worktree<br/>no branch in the main checkout"]
-  N4 --> N5["5 · git worktree add from main, npm ci, .env<br/>EnterWorktree: the same session moves there"]
+  N4 --> N5["5 · git worktree add from main, INSTALL_CMD, .env<br/>EnterWorktree: the same session moves there"]
   N3 -- "No, a fresh worktree" --> N6["6 · branch in this worktree, this session<br/>guard_main: no edit on main"]
   N5 --> N6
 
@@ -45,7 +45,7 @@ flowchart TD
 
   subgraph P["Propose"]
     N7A["7a · /spec-flow:propose: the user settles the expensive decisions<br/>in rounds of independent questions<br/>skipped when nothing is open"] --> N7
-    N7["7 · brief.md + decisions.md<br/>schema.prisma edited right away, the brief lists the models<br/>Data flow = sequenceDiagram"] --> N8{"8 · Database or<br/>Data flow block?"}
+    N7["7 · brief.md + decisions.md<br/>SCHEMA_FILE edited right away, the brief lists the models<br/>Data flow = sequenceDiagram"] --> N8{"8 · Database or<br/>Data flow block?"}
     N8 -- "Yes" --> N9["9 · brief-reviewer, Opus, change name only<br/>recheck: SendMessage to the same agent<br/>max 2 runs, a hook counts them"]
     N9 --> N10
     N8 -- "No" --> N10{"10 · Anything left<br/>under To confirm?"}
@@ -53,7 +53,7 @@ flowchart TD
     N11 --> N7
     N10 -- "No" --> N12{"12 · Approve the brief?<br/>Sequential or parallel?"}
     N12 -- "Not yet" --> N7
-    N12 -- "Approve" --> N13["13 · approve hook: .decisions-approved<br/>sha of brief.md and schema.prisma<br/>gate_files opens specs and tasks"]
+    N12 -- "Approve" --> N13["13 · approve hook: .decisions-approved<br/>sha of brief.md and SCHEMA_FILE<br/>gate_files opens specs and tasks"]
     N13 --> N14["14 · specs + tasks, openspec validate,<br/>one commit"]
   end
 
@@ -61,11 +61,11 @@ flowchart TD
     N14 --> N15{"15 · Parallel?"}
     N15 -- "Yes" --> N16["16 · work-on per ready group, Sonnet,<br/>own worktree, then cherry-pick"]
     N15 -- "No" --> N17["17 · next group: test first,<br/>see it fail for the right reason"]
-    N17 --> N18["18 · code until vitest related is green<br/>tdd_guard: no src edit before a test<br/>lint hook: eslint --fix after every edit"]
+    N17 --> N18["18 · code until RELATED_TEST_CMD is green<br/>tdd_guard: no src edit before a test<br/>lint hook: after every edit"]
     N18 --> N19{"19 · Brief settles<br/>everything?"}
     N19 -- "No" --> N20["20 · ask the user,<br/>brief changes, approved again"]
     N20 --> N12
-    N19 -- "Yes" --> N21["21 · tsc of the touched workspaces<br/>commit the group, no npm run check"]
+    N19 -- "Yes" --> N21["21 · TYPECHECK_CMD<br/>commit the group, no CHECK_CMD"]
     N16 --> N22
     N21 --> N22{"22 · More groups?"}
     N22 -- "Yes" --> N15
@@ -74,7 +74,7 @@ flowchart TD
   subgraph O["Other kinds"]
     N23["23 · Fix: a failing test,<br/>then the code"]
     N24["24 · Docs: edit"]
-    N25["25 · Kabanchik: the user drives,<br/>no OpenSpec, no subagents"] --> N26["26 · npm run check at the end"]
+    N25["25 · Kabanchik: the user drives,<br/>no OpenSpec, no subagents"] --> N26["26 · CHECK_CMD at the end"]
   end
 
   N22 -- "No" --> N27
@@ -103,7 +103,7 @@ flowchart TD
     N35 -- "Yes: the agent goes on" --> N37["37 · approve hook: .finish-approved<br/>or the autopilot marker"]
     N37 --> N38{"38 · Clean status, all tasks done,<br/>the approved brief and schema?"}
     N38 -- "No" --> X2(("Stop"))
-    N38 -- "Yes" --> N39["39 · main moved: merge it, audit:changed, check:final again<br/>otherwise check:final is skipped at once"]
+    N38 -- "Yes" --> N39["39 · main moved: merge it, AUDIT_CMD, FINAL_CMD again<br/>otherwise FINAL_CMD is skipped at once"]
     N39 -- "a check fails" --> N27
     N39 -- "Change" --> N40["40 · openspec archive, validate, commit<br/>gate_files refuses on FAIL"]
     N39 -- "Other kinds" --> N41
@@ -132,7 +132,7 @@ flowchart TD
 | Change | new or changed behaviour a user can see | `<name>` | brief + schema → approval → specs → tasks | one test review, verifier, final block, `/spec-flow:finish`: archive, merge |
 | Fix | the code does not do what the spec says; nothing visible changes | `fix/<name>` | none; a failing test first | one test review, final block, `/spec-flow:finish`: merge |
 | Docs | instructions and docs (`CLAUDE.md`, `.claude/`, `docs/`, CI, README) | `docs/<name>` | none | up to date with main, merge |
-| Kabanchik | the user drives directly (`/spec-flow:kabanchik`, `/spec-flow:kabanchik off`) | the current one | none; no subagents | `npm run check`, "ready to merge?" |
+| Kabanchik | the user drives directly (`/spec-flow:kabanchik`, `/spec-flow:kabanchik off`) | the current one | none; no subagents | `CHECK_CMD`, "ready to merge?" |
 
 Every kind runs in a fresh worktree, never in the main checkout, and the whole work stays in one session.
 
@@ -168,8 +168,8 @@ agent write to them.
 | `guard_heredoc` | PreToolUse: Bash | no heredoc in Bash: files are written with Write and Edit | deny |
 | `reviewers` | PreToolUse: Agent | the brief-reviewer starts at most twice per change; the recheck is a SendMessage | deny |
 | `guard_images` | PreToolUse: Write, Edit, Bash | changing an image's base distribution asks | ask |
-| `tdd_guard` | PreToolUse: Write, Edit | no edit under `apps|packages/*/src` before a test file changed on the branch | passes |
-| `lint_edit` | PostToolUse: Write, Edit | `eslint --fix --cache` on the edited .ts/.tsx file; what is left goes back to the agent | passes |
+| `tdd_guard` | PreToolUse: Write, Edit | no edit under `SRC_PATTERN` before a test file changed on the branch | passes |
+| `lint_edit` | PostToolUse: Write, Edit | `eslint --fix --cache` on an edited .ts/.tsx file, in a project with ESLint; what is left goes back to the agent | passes |
 | `approve` | UserPromptSubmit, PostToolUse | the approval marker (brief and schema), voided on an edit of either; `/spec-flow:finish`, `/autopilot`, `/spec-flow:kabanchik` | no marker |
 | `verifier` | SubagentStart, SubagentStop, SubagentHandback | the verifier's start commit and verdict in `.verdict` | no verdict |
 | `check_language` | PostToolUse: Write, Edit | English only outside `locales/` | passes |
@@ -178,12 +178,12 @@ agent write to them.
 
 | When | What | Calls |
 |---|---|---|
-| every edit | `eslint --fix` on the file (hook) | automatic |
-| while writing | `npx vitest related --run` on the changed files | as needed |
-| a group's commit | `npm run typecheck -w <workspace>` of the touched workspaces | 1 per group |
-| `checks`, after main is merged in | `npm run audit:changed` if the project has it (the audit, only when the branch changed packages or images), before any test | 1, and 1 per later merge of main |
-| `checks`, the final block, side by side with the reviews | typecheck, lint, unit, integration, e2e: one command, one lock, one database container | 1, and 1 per round of fixes |
-| `/spec-flow:finish`, after main moved | `npm run check:final` again: Turborepo replays the workspaces main did not touch | 0 or 1 |
-| kabanchik end | `npm run check` | 1 |
+| every edit | the lint of the file, where the stack has one (hook) | automatic |
+| while writing | `RELATED_TEST_CMD` on the changed files | as needed |
+| a group's commit | `TYPECHECK_CMD` of what it touched | 1 per group |
+| `checks`, after main is merged in | `AUDIT_CMD`, before any test | 1, and 1 per later merge of main |
+| `checks`, the final block, side by side with the reviews | typecheck, lint, unit, integration, e2e: one command, one lock | 1, and 1 per round of fixes |
+| `/spec-flow:finish`, after main moved | `FINAL_CMD` again | 0 or 1 |
+| kabanchik end | `CHECK_CMD` | 1 |
 
 Integration and e2e use all the cores they get.

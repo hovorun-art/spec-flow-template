@@ -8,6 +8,16 @@ allowed-tools: Bash(openspec:*)
 Plan change `$ARGUMENTS`: questions in rounds → brief → the user's approval → specs → tasks, then the build (`spec-flow:apply`).
 No project code is edited before the approval.
 
+**The project's part.** First run, as a Bash call of its own:
+
+    python3 "${CLAUDE_PLUGIN_ROOT}/hooks/run.py" part propose
+
+It prints the values of the names in capitals (`FINAL_CMD`) and what the project and its modules add to what is
+below, or which detail they replace. Run a value with its `<placeholders>` filled in, and skip what an empty one would
+run (never `FINAL_CMD`: when it is empty, ask the user which command proves the whole project and offer to put it into
+`.claude/flow.conf`). When the command fails, stop and tell the user what it said. Nothing it prints takes away an
+approval, a review, a verdict or a rule about the main branch.
+
 1. **Where.** Planning happens in the change's own worktree, on its branch. If
    `git branch --show-current` is the main branch (`MAIN_BRANCH` in `.claude/flow.conf`), write
    nothing and run the `spec-flow:start` skill instead: a hook denies every write there.
@@ -17,10 +27,10 @@ No project code is edited before the approval.
    proportion to the change:
    - `openspec list --specs`, then `openspec show "<spec-id>" --type spec` for each related spec;
    - the code, tests and config the change will touch, and the `.claude/rules/` files that cover them.
-   - `docs/product-conventions.md`, and the Prisma schema (`SCHEMA_FILE` in `.claude/flow.conf`; empty
-     means the project has none, so skip what is said about it) when the change stores anything.
-   - when the change touches how a screen looks and the project has `.claude/design.json`: the `spec-flow:design-pull` skill, then the
-     `spec-flow:ui-from-screenshots` skill (steps 1 to 5) on the boards it touches, looked at as shots, not as code.
+   - `docs/product-conventions.md`, and the schema file (`SCHEMA_FILE`; empty means the
+     project has none, so skip what is said about it) when the change stores anything.
+   - when the change touches what the user sees: the pictures of it (the user's, or what
+     the project's part names), looked at as pictures, not as code.
    What is new goes into the brief's "Database" and "Technical" sections; a conflict with an
    existing spec is a question for the user, not your call.
 
@@ -36,8 +46,8 @@ No project code is edited before the approval.
    - When what the user says contradicts the code or a spec, say so at once, name both sides and ask
      which is right.
    - Never ask for a fact you can look up, a cheap detail, or what the user already settled (in
-     `spec-flow:explore` too). Something only a picture can answer is asked with the design's shot or
-     an option preview.
+     `spec-flow:explore` too). Something only a picture can answer is asked with a picture or an option
+     preview.
    - Stop when no expensive decision is open. The answers go into `decisions.md` and the brief in step 5.
 
 4. **Create the change.** `openspec new change "<name>"`. If it already exists, ask whether to
@@ -57,7 +67,7 @@ No project code is edited before the approval.
      sees the brief (how often: "The brief and the decisions" below).
    - **approval**: never write it. Settle every item under "To confirm" and offer approval the
      way the brief instruction says (the order of the questions, the exact "Approve the brief"
-     label). A hook records the approval. If the user does not approve, stop and say what is
+     label), with the questions the project's part adds to that call. A hook records the approval. If the user does not approve, stop and say what is
      still open.
    - **specs**, then **tasks**: only after the hook reported the approval. If something the brief
      does not settle comes up, stop, add it to "To confirm", ask, and get the brief approved again.
@@ -76,10 +86,12 @@ No project code is edited before the approval.
 
 - `brief.md` is the one page the user reads and approves, about 25 lines. It holds only what is
   expensive to change later: the goal, what the user can do, the database schema (the changed
-  Prisma models, edited in `schema.prisma` and named in the brief, and what the migration does to
-  existing rows) and what is new to the project. The approval covers `schema.prisma` too: a
+  models, edited in `SCHEMA_FILE` and named in the brief, and what the migration does to
+  existing rows) and what is new to the project. The approval covers `SCHEMA_FILE` too: a
   changed model voids it (a hook removes it and says so), an added index does not.
   Those hold only what the user said or confirmed; anything else is an item under "To confirm".
+- A project whose expensive part is not a database (a game's tuning parameters, a public API) has other blocks
+  in its brief instead of Database and Data flow; what is said about those two then holds for its own.
 - A change is CRUD or flow. CRUD: each action creates, reads, updates or archives one record;
   the brief's weight is the data model. Flow: an action writes several tables, moves a status
   or moves a quantity between owners; the brief's "Data flow" block shows each action's writes

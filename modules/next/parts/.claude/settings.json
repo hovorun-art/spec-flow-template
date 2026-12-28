@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npx payload generate:types)",
+      "Bash(npx payload migrate:create:*)",
+      "Bash(npm run preview)",
+      "Bash(npm run preview:stop)"
+    ]
+  }
+}

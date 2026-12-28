@@ -20,7 +20,8 @@
         "hooks": [
           { "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/run.py\" guard_git" },
           { "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/run.py\" guard_checks" },
-          { "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/run.py\" guard_heredoc" }
+          { "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/run.py\" guard_heredoc" },
+          { "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/run.py\" part --allow" }
         ]
       },
       {
@@ -62,7 +63,7 @@
     ],
     "SubagentStart": [
       {
-        "matcher": "^spec-flow:change-verifier$",
+        "matcher": "-verifier$",
         "hooks": [
           { "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/run.py\" verifier start" }
         ]
@@ -70,7 +71,7 @@
     ],
     "SubagentStop": [
       {
-        "matcher": "^spec-flow:change-verifier$",
+        "matcher": "-verifier$",
         "hooks": [
           { "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/run.py\" verifier stop" }
         ]

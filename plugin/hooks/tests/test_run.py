@@ -85,6 +85,19 @@ class RunTest(TempDirs):
         decision = json.loads(done.stdout)['hookSpecificOutput']
         self.assertEqual((done.returncode, decision['permissionDecision']), (0, 'deny'))
 
+    def test_the_command_line_entry_appends_to_the_flow_log_when_it_exists(self):
+        folder = self.tmp()
+        init_repo(folder)
+        write(f'{folder}/.git/flow-log.jsonl', '')
+
+        subprocess.run([sys.executable, os.path.join(HOOKS_DIR, 'run.py'), 'guard_git'],
+                       input=json.dumps(bash('git commit -m x', folder)), capture_output=True, text=True,
+                       env={**os.environ, 'CLAUDE_PROJECT_DIR': folder})
+
+        with open(f'{folder}/.git/flow-log.jsonl', encoding='utf-8') as logged:
+            line = json.loads(logged.readline())
+        self.assertEqual((line['hook'], line['decision']), ('guard_git', 'deny'))
+
     def test_an_exit_code_of_2_carries_the_reason_on_stderr(self):
         folder = self.tmp()
         init_repo(folder)

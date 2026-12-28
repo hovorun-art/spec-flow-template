@@ -62,6 +62,10 @@ until mkdir "$lock" 2>/dev/null; do
 done
 run=''
 watcher=''
+# What an interrupted check leaves outside its process group; only some stacks have such a script.
+clean_up() {
+  [ ! -x "$here/remove-test-containers.sh" ] || "$here/remove-test-containers.sh" || true
+}
 # However the script ends (the check finished, the session stopped its background task, Ctrl-C), the check's
 # whole process group and the test containers go with it and the lock is freed, so nothing is left hanging
 # for the next run.
@@ -71,7 +75,7 @@ stop() {
     kill "$watcher" 2>/dev/null || true
     wait "$watcher" 2>/dev/null || true
   fi
-  "$here/remove-test-containers.sh" || true
+  clean_up
   rm -rf "$lock"
 }
 trap stop EXIT
@@ -79,7 +83,7 @@ trap 'exit 143' TERM INT HUP
 echo "$$ $PWD" > "$lock/owner"
 
 require_main Refused  # the main branch may have moved during the wait
-"$here/remove-test-containers.sh" || true  # of a run that was killed before it could clean up
+clean_up  # of a run that was killed before it could clean up
 
 # The check runs as a process group of its own, so the watcher can stop all of it when the main branch moves.
 set -m

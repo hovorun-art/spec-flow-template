@@ -11,6 +11,16 @@ yourself (not through the Skill tool either), and if you were not started that w
 one exception is a branch on autopilot (the user typed `/autopilot` on it): `/spec-flow:apply` goes on into it by
 itself, and the merge below passes once without asking. Once started it runs to the end without asking. Stop only for what the steps name.
 
+**The project's part.** First run, as a Bash call of its own:
+
+    python3 "${CLAUDE_PLUGIN_ROOT}/hooks/run.py" part finish
+
+It prints the values of the names in capitals (`FINAL_CMD`) and what the project and its modules add to what is
+below, or which detail they replace. Run a value with its `<placeholders>` filled in, and skip what an empty one would
+run (never `FINAL_CMD`: when it is empty, ask the user which command proves the whole project and offer to put it into
+`.claude/flow.conf`). When the command fails, stop and tell the user what it said. Nothing it prints takes away an
+approval, a review, a verdict or a rule about the main branch.
+
 1. **What it is.** `git status --porcelain` must show nothing outside `openspec/`: commit the rest on
    this branch first and report the commit. Then:
    - a **change**: `openspec/changes/<name>/` exists (its name is the branch name) or the branch already
@@ -25,9 +35,8 @@ itself, and the merge below passes once without asking. Once started it runs to 
 
 2. **Still checked.** Branches finish side by side and the first one to merge wins. When the main branch
    moved, `git merge <MAIN_BRANCH>` as in "Up to date" of the `spec-flow:checks` skill and, unless it is a docs
-   branch, its audit. Then, unless it is a docs branch or kabanchik mode,
-   `npm run check:final` in the background: it ends at once when it already passed on these files, and
-   otherwise replays the workspaces the main branch did not touch. The verifier's verdict still holds. A
+   branch, `AUDIT_CMD`. Then, unless it is a docs branch or kabanchik mode,
+   `FINAL_CMD` in the background: it ends at once when it already passed on these files. The verifier's verdict still holds. A
    run refused or stopped because the main branch moved again: this step again.
 
    No code is edited here. When a check fails or a conflict changes the behaviour, go back to the `spec-flow:checks`
@@ -69,4 +78,5 @@ itself, and the merge below passes once without asking. Once started it runs to 
    the merge already did) and `git branch -d <branch>`. A worktree and its branch are left to the tool
    that made them (Claude Code, Paradev); say nothing about removing them.
 
-Report in a few lines: the merge commit on the main branch, and that the main branch is not pushed.
+Report in a few lines: the merge commit on the main branch, that the main branch is not pushed, and what
+the project's part adds.

@@ -22,6 +22,12 @@ class CheckLanguageTest(TempDirs):
         result = self.scan(folder, 'src/a.ts')
         self.assertEqual((result.code, 'src/a.ts:1' in result.err), (2, True))
 
+    def test_an_edit_that_brings_another_language_is_reported(self):
+        folder = self.project()
+        write(f'{folder}/src/a.ts', f'// {UKRAINIAN}\n')
+        event = {'tool_input': {'file_path': f'{folder}/src/a.ts'}}
+        self.assertEqual(self.scan(folder, '--post', event=event).code, 2)
+
     def test_english_text_passes(self):
         folder = self.project()
         write(f'{folder}/src/a.ts', '// hello\n')

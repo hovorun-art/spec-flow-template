@@ -4,7 +4,7 @@
 # containers behind.
 # Run: bash plugin/hooks/tests/one-at-a-time.test.sh
 set -u
-SCRIPTS="$(cd "$(dirname "$0")/../../.." && pwd)/template/scripts"
+ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 failures=0
 
 # A stand-in for Docker, so these tests never remove the containers of a real run. It notes each call in
@@ -32,7 +32,7 @@ make_project() {
   mkdir -p "$dir/.claude" "$dir/scripts"
   echo "MAIN_BRANCH=main" >"$dir/.claude/flow.conf"
   echo wt >"$dir/.gitignore"
-  cp "$SCRIPTS/one-at-a-time.sh" "$SCRIPTS/remove-test-containers.sh" "$dir/scripts/"
+  cp "$ROOT/template/scripts/one-at-a-time.sh" "$ROOT/modules/node/template/scripts/remove-test-containers.sh" "$dir/scripts/"
   git -C "$dir" init -q -b main
   git -C "$dir" add -A
   git -C "$dir" -c user.email=t@t -c user.name=t commit -q -m init

@@ -1,0 +1,10 @@
+{
+  "name": "flow-node",
+  "version": "0.1.0",
+  "description": "Node module of spec-flow: npm workspaces, Turborepo, Vitest and Prisma commands, the backend, testing and tooling rules, and CI.",
+  "author": { "name": "Hovorun Art" },
+  "repository": "https://github.com/hovorun-art/spec-flow-template",
+  "license": "MIT",
+  "keywords": ["spec-flow", "node", "openspec"],
+  "dependencies": ["spec-flow"]
+}

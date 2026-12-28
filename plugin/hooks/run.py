@@ -54,6 +54,13 @@ def run(name, args, raw, project):
         return failure(name)
 
 
+def event_of(raw):
+    try:
+        return json.loads(raw) if raw.strip() else {}
+    except ValueError:
+        return {}
+
+
 def wants_stdin(name, args):
     try:
         return importlib.import_module('checks.' + name).reads_event(args)
@@ -64,6 +71,8 @@ def wants_stdin(name, args):
 def emit(result):
     if result.out:
         print(json.dumps(result.out))
+    if result.text:
+        print(result.text)
     if result.err:
         print(result.err, file=sys.stderr)
     sys.exit(result.code)
@@ -86,9 +95,14 @@ def main():
     name, args = sys.argv[1], sys.argv[2:]
     try:
         require_python(name)
+        from flowlib import log
         from flowlib.conf import Project
         raw = sys.stdin.read() if wants_stdin(name, args) else ''
-        emit(run(name, args, raw, Project.from_env()))
+        project = Project.from_env()
+        result = run(name, args, raw, project)
+        # A command an agent runs itself (part) has no event; its arguments say what it was.
+        log.record(name, event_of(raw) or {'prompt': ' '.join(args)}, result, project)
+        emit(result)
     except SystemExit:
         raise
     except Exception:

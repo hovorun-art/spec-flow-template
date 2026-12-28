@@ -53,7 +53,7 @@ def check(event, project, *args):
     if project.conf['ENGLISH_ONLY'] != '1':
         return answer.Result()
     files = list(args)
-    if reads_event(args):
+    if reads_event(list(args)):
         path = (event.get('tool_input') or {}).get('file_path', '')
         if not path:
             return answer.Result()

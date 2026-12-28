@@ -1,41 +1,20 @@
 # Project
 
 <!-- TODO: one paragraph: what this is, for whom, the core loop or main use case. -->
-<What the product is and what it does.> A TypeScript monorepo: backend services on Node and a React
-web app. Spec-driven with OpenSpec and the `spec-flow` plugin.
+<What the product is and what it does.> Spec-driven with OpenSpec and the `spec-flow` plugin.
 The full concept is in `docs/concept.md` (a source for decisions; each point is decided in a change).
 
-Stack: TypeScript (`strict`, `noUncheckedIndexedAccess`; no `any`, use `unknown` and narrow), npm
-workspaces, Turborepo, Zod contracts, React (Vite), Vitest, Playwright, ESLint + Prettier.
-<!-- TODO: what the project is for (prototype? product?), the server framework, the database and
-other infrastructure, key libraries and why. -->
+<!-- TODO: what the project is for (prototype? product?), and its stack: language, frameworks, storage, key libraries and
+why. -->
 
 ## Layout and rules
 
-```
-apps/<service>/      a backend service, one bounded context:
-                     src/{domain,infra,app}/ + main.ts; test/e2e/ (per-app e2e)
-apps/web/            React + Vite web app, src/features/<feature>/
-packages/kernel      framework-free: ports (Clock, Random, Sleeper, ...), DomainError + ERROR_CODES
-packages/contracts   Zod schemas and inferred types shared by the services and the web app
-packages/service-kit shared backend pieces bound to the server framework (bootstrap, config,
-                     logging, health, error mapping)
-tests/support        test-only helpers for integration and e2e tests
-tests/system-e2e     Playwright suite against the whole system running together
-scripts/design/      the local copy of the design canvas: sync, serve, screenshots ("Design" below)
-tooling/             shared tsconfig, ESLint (layer and class rules) and Vitest presets
-```
-<!-- TODO: each service: what it owns, its routes, its storage. Data ownership between services. -->
-
-OOP with DDD and onion layers for the backends, functional React for the web app. The detailed
-rules live in `.claude/rules/` and load by themselves when you read a file they cover. Read the one
+<!-- TODO: the folders of the project and what each one owns. -->
+The detailed rules live in `.claude/rules/` and load by themselves when you read a file they cover. Read the one
 you need yourself before you write a brief's "Technical" section or `tasks.md`, and before you
 create the first file of a kind:
 
-- `backend.md`: layers, interfaces and classes, request objects, contracts, errors.
-- `web.md`: the web app.
 - `testing.md`: how a test is written, the test levels and what each one mocks.
-- `tooling.md`: the root scripts, the workspace tasks and the Turborepo cache.
 - `scripts.md`: scripts: split them into small single-purpose pieces.
 
 ## Code
@@ -117,7 +96,7 @@ flow, never the "next" step unless the user picks an item.
   a cherry-pick, the cleanup of a merged worktree and its branch), and so may commands that only
   print (`tail`, `head`, `grep`, `wc`, `cat`, `echo`, `sed -n <lines>p`). Read the hash from the
   commit's own output.
-- Checks (`openspec validate`, `npx eslint`, `npx tsc`, `npm run check`, tests) are always a Bash
+- Checks (`openspec validate`, lint, typecheck, `CHECK_CMD`, tests) are always a Bash
   call of their own, run before the commit and never chained to git: their result decides whether
   the commit happens at all.
 - When a command mixes what passes unasked with anything else, the `guard_git` hook denies it and
@@ -135,23 +114,6 @@ flow, never the "next" step unless the user picks an item.
 - The base distribution of an image (alpine, debian...) in a Dockerfile or a Compose file is the
   user's call; the `guard_images` hook asks. A version bump inside one distribution is not.
 
-## Design
-
-<!-- TODO: keep this section only when the project has a claude.ai Design canvas; then create
-`.claude/design.json` with { "canvas": "<its link>" }. Without it, delete the section and scripts/design/. -->
-The design is a claude.ai Design canvas (link in `.claude/design.json`), the target for every screen.
-Look at it, never judge it from its `.dc.html` code: the code does not show what a person sees.
-
-- The main agent pulls its latest version into a local copy shared by every worktree with the
-  `spec-flow:design-pull` skill, before any UI work (`/spec-flow:propose`, `/spec-flow:apply`,
-  `spec-flow:ui-from-screenshots`). Subagents use that copy as it is.
-- `npm run design` serves every board live and clickable at http://127.0.0.1:4400, each state one link
-  away. `npm run design:shot -- <Board> [prop=option ...] [--click <text> ...]` saves a screenshot of one
-  board in one state at its size into `.design-shots/`; open it with Read.
-- Work that changes what a screen looks like is done only when a screenshot of the running app was
-  compared with the design's screenshot of the same board and state (step 7 of
-  `spec-flow:ui-from-screenshots`), and the comparison is in the change's `ui.md`.
-
 ## Testing
 
 The order of work only. How a test is written and which level it belongs to is in
@@ -160,13 +122,11 @@ The order of work only. How a test is written and which level it belongs to is i
 - Tests come first: write the test, see it fail for the expected reason, write the least code that
   makes it pass, refactor with the tests green. A fix starts with a test that reproduces the bug.
 - Fix the code, not the test. Change a test only when it contradicts the spec, and then say so.
-- While writing, run only the test you wrote and `npx vitest related --run --exclude
-  '**/*.int.test.ts' --exclude '**/*.e2e.test.ts' <the files you changed>`, never the whole suite.
-  ESLint runs by itself after every edit of a .ts/.tsx file (the `lint_edit` hook) and reports what it
-  could not fix: fix that before going on. Before a commit: `npm run typecheck -w <workspace>` for each
-  touched workspace. `npm run check` is not run while building.
+- While writing, run only the test you wrote and `RELATED_TEST_CMD`, never the whole suite. Before a commit:
+  `TYPECHECK_CMD` for what you touched. `CHECK_CMD` is not run while building. (Names in capitals are
+  settings of the flow; the skills print their values.)
 - Integration and e2e tests run once the work is done and committed, in the `spec-flow:checks` skill
-  (`npm run check:final`), in the main agent only; the `guard_checks` hook refuses them before. Subagents
+  (`FINAL_CMD`), in the main agent only; the `guard_checks` hook refuses them before. Subagents
   never run them: they list the files in their report. A run refused or stopped because the main branch
   moved is not a failure of the code: `git merge <MAIN_BRANCH>`, then run it again.
 

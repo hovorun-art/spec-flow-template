@@ -8,6 +8,16 @@ allowed-tools: Bash(openspec:*)
 Implement change `$ARGUMENTS`. With no name: use the only active change, or ask
 (`openspec list --json`).
 
+**The project's part.** First run, as a Bash call of its own:
+
+    python3 "${CLAUDE_PLUGIN_ROOT}/hooks/run.py" part apply
+
+It prints the values of the names in capitals (`FINAL_CMD`) and what the project and its modules add to what is
+below, or which detail they replace. Run a value with its `<placeholders>` filled in, and skip what an empty one would
+run (never `FINAL_CMD`: when it is empty, ask the user which command proves the whole project and offer to put it into
+`.claude/flow.conf`). When the command fails, stop and tell the user what it said. Nothing it prints takes away an
+approval, a review, a verdict or a rule about the main branch.
+
 1. **Where.** In the change's own worktree, on its branch. If `git branch --show-current` is the
    main branch (`MAIN_BRANCH` in `.claude/flow.conf`), stop and run the `spec-flow:start` skill
    instead of switching branches here.
@@ -19,8 +29,6 @@ Implement change `$ARGUMENTS`. With no name: use the only active change, or ask
    - `blocked`: planning is not finished; say what is missing (`/spec-flow:propose <name>`) and stop.
    - `all_done`: go to step 5.
    Say in one line where the change stands: "N/M tasks, next: group K".
-   When the project has `.claude/design.json` and the change has a `ui.md` or touches how a screen looks: run the `spec-flow:design-pull` skill
-   first, and stop to tell the user if a board the change is built on changed since the planning.
 
 3. **Parallel or sequential.** The user chose it with the approval; `decisions.md` holds the answer.
    "Parallel where groups are independent": run the groups of `tasks.md` that do not depend on each
@@ -32,12 +40,12 @@ Implement change `$ARGUMENTS`. With no name: use the only active change, or ask
      passes; then check its box (`- [ ]` → `- [x]`). Check a box only when the task is fully done.
      Stay inside the files the group lists under "Owns". Every spec scenario (WHEN/THEN) gets a test
      named after it, so the verifier can trace it, at the level `.claude/rules/testing.md` gives it;
-   - when the group changed how a screen looks: steps 7 and 8 of the `spec-flow:ui-from-screenshots` skill
-     for each board and state it touched, here in the main agent (also for the screens a parallel
-     group's report lists), before the group's commit, with the "Visual check" rows in `ui.md`;
-   - while writing: only `npx vitest related` (see "Testing" in CLAUDE.md); the `lint_edit` hook lints
-     every edited file by itself. When the group's tasks are done: `npm run typecheck -w <workspace>`
-     for each workspace the group touched. No `npm run check`, no integration or e2e run and no test
+   - when the group changed what the user sees: the look at the running result that
+     the project's part describes, here in the main agent (also for what a parallel group's
+     report lists), before the group's commit;
+   - while writing: only `RELATED_TEST_CMD` (see "Testing" in CLAUDE.md); the `lint_edit` hook lints
+     every edited file by itself. When the group's tasks are done: `TYPECHECK_CMD`
+     for what the group touched. No `CHECK_CMD`, no integration or e2e run and no test
      review per group: they all run once, in `checks`;
    - commit the group in a Bash call of its own, never chained to a check: one commit, `tasks.md`
      with its checked boxes included, and report the
@@ -49,9 +57,10 @@ Implement change `$ARGUMENTS`. With no name: use the only active change, or ask
    **Stop and ask** instead of deciding in code when:
    - something the user can do is unclear or the brief does not settle it: add it to "To confirm"
      in `brief.md`;
-   - the database schema has to differ from the brief's "Database" block (a model, field, type,
-     relation or what the migration does to existing rows; an index is yours to add), or the
-     writes of an action from its "Data flow" block (their order, a state, what is lost);
+   - the contract has to differ from the brief: the "Database" block (a model, field, type,
+     relation or what the migration does to existing rows; an index is yours to add), the writes of
+     an action from its "Data flow" block (their order, a state, what is lost), or the blocks the
+     project's brief has instead of them;
    - the work has to differ from the brief's "Technical" section (another library, a module or
      endpoint it does not name).
    Either way the brief changes, so the user approves it again, and the decision, its reason and
@@ -79,5 +88,5 @@ Merging is never part of apply: that is `finish`, and it is the user's call, or 
   `.claude/worktrees/agent-<id>` this session's subagent got and the branch is the group's. On a
   conflict, stop and tell the user: two groups touching one file means the plan was wrong.
 - Never let the pipeline wait: right after a cherry-pick, start every group that has just become
-  ready. Once all groups are in, `npm run typecheck -w <workspace>` for the workspaces they touched.
+  ready. Once all groups are in, `TYPECHECK_CMD` for what they touched.
 - After the last group: the group that wires the others together, if there is one, then step 5.

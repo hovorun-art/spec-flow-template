@@ -1,0 +1,12 @@
+{
+  "description": "flow-react: tells the spec-flow core where this module is",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          { "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/register.sh\" flow-react" }
+        ]
+      }
+    ]
+  }
+}

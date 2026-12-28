@@ -11,8 +11,9 @@ OPERATOR = re.compile(r'(?<!<)<<-?\s*[\'"]?\w')
 HEREDOC_TOKENS = ('<<', '<<-')
 
 REFUSAL = ('Project rule: no heredoc in Bash. Write a new file with the Write tool and change one with the Edit tool; '
-           'a commit message goes in one -m per paragraph; input a program needs goes into a file in the scratchpad '
-           '(Write), passed by its path.')
+           'a commit message goes in one -m per paragraph, as in `git add <paths> && git commit -m "<summary>" '
+           '-m "<body>" -m "Co-Authored-By: <trailer>"`; a script or input a program needs goes into a file in the '
+           'scratchpad (Write), passed by its path (`python3 <scratchpad>/check.py`).')
 
 
 def has_heredoc(command):

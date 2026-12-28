@@ -7,6 +7,26 @@
       "name": "spec-flow",
       "source": "./plugin",
       "description": "Decisions before specs, test first, hooks and an independent verifier"
+    },
+    {
+      "name": "flow-node",
+      "source": "./modules/node",
+      "description": "spec-flow for a TypeScript monorepo on Node: npm, Turborepo, Vitest, Prisma"
+    },
+    {
+      "name": "flow-react",
+      "source": "./modules/react",
+      "description": "spec-flow for a React web app: design canvas, screens from pictures, visual check"
+    },
+    {
+      "name": "flow-next",
+      "source": "./modules/next",
+      "description": "spec-flow for one Next.js app with Payload CMS: collections in the brief, a preview before the merge"
+    },
+    {
+      "name": "flow-unity",
+      "source": "./modules/unity",
+      "description": "spec-flow for a Unity game: tuning table, sandbox scenes, playtests"
     }
   ]
 }

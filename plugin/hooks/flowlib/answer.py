@@ -9,6 +9,7 @@ class Result:
     out: dict | None = None  # JSON for stdout
     err: str = ''  # text for stderr
     code: int = 0  # exit code (2 feeds `err` back to the model)
+    text: str = ''  # plain text for stdout, for a command an agent runs itself
 
     def _field(self, name, default):
         return ((self.out or {}).get('hookSpecificOutput') or {}).get(name, default)
